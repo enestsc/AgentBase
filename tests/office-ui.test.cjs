@@ -6,6 +6,24 @@ const {key,active,isPast,room,search,visible} = require("../src/agentbase/assets
 const workers=Array.from({length:19},(_,i)=>({
   id:String(i),provider:i%2?"claude":"codex",projectId:i<8?"A":"B",group:"g"+(i%4),state:"working"
 }));
+test("overview names main desks by project and numbers only same-provider peers there",()=>{
+  const {mainDesk}=require("../src/agentbase/assets/office-model.js");
+  const root={...workers[0],primary:true,projectName:"Atlas"};
+  const other={...root,projectId:"B",projectName:"Pusula",id:"1"};
+  const second={...root,id:"2"};
+  const claude={...root,provider:"claude",id:"3"};
+  const team=[root,other,claude,workers[4]];
+  assert.equal(mainDesk(root,team,true),"Atlas · Codex");
+  assert.equal(mainDesk(other,team,true),"Pusula · Codex");
+  assert.equal(mainDesk(claude,team,true),"Atlas · Claude");
+  team.unshift(second);
+  assert.equal(mainDesk(root,team,true),"Atlas · Codex 1");
+  assert.equal(mainDesk(second,team,true),"Atlas · Codex 2");
+  assert.equal(mainDesk(other,team,true),"Pusula · Codex");
+  assert.equal(mainDesk(root,[root],true),"Atlas · Codex");
+  assert.equal(mainDesk(root,[root],false),"Ana ajan · Codex");
+  assert.equal(mainDesk(second,[root,second],false),"Ana ajan 2 · Codex");
+});
 test("roster keeps only working desks above the inactive disclosure",()=>{
   const {roster}=require("../src/agentbase/assets/office-model.js");
   const away=[{state:"idle"},{state:"done"},{state:"working",stale:true},{state:"unknown"}];

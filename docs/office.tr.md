@@ -17,6 +17,11 @@ tüm oturumlarını görürsün. Sohbet adına tıkladığında yalnızca o konu
 ekibi görünür. Soldaki küçük oklar listeyi açıp kapatır. Üstteki geri oku seni
 sırayla sağlayıcı, proje ve tüm projeler görünümüne döndürür.
 
+**Tüm projeler** görünümünde taçlı masanın etiketinde proje ve sağlayıcı
+yazar. Aynı projede aynı sağlayıcının birden fazla ana ajanı çalışıyorsa
+etiketler **Atlas · Codex 1** ve **Atlas · Codex 2** şeklinde ayrılır.
+Masayı seçince altta sohbetin adını görebilirsin.
+
 Etkin her konuşmanın çalışan ana ajanı taçlı bir masada görünür. Sohbetin adı
 başlıkta kalır. Tek başına çalışan ana ajan toplamda bir kişi sayılır. İki alt ajan
 da çalışıyorsa toplam üç olur. Ana ajanın turu biterse yalnızca çalışmaya devam

@@ -16,6 +16,11 @@ project and provider. Select a provider to see all its conversations in the proj
 Select a conversation to see its own team. The side chevrons only fold the list.
 The header arrow steps back through provider, project and all projects.
 
+In **Tüm projeler**, crowned desks show the project and provider. Numbers
+distinguish concurrent main agents within the same project and provider,
+such as **Atlas · Codex 1** and **Atlas · Codex 2**. Select a desk to see
+the conversation name below it.
+
 The session title stays in the header. A working main agent occupies a crowned
 desk and counts once, even without children. Each active child counts separately.
 The main agent can finish before a child. Manual signals and hooks still count

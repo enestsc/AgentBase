@@ -322,6 +322,7 @@ const groupOf=a=>sessions.find(s=>s.rows.includes(a));
 const providerName=id=>id==="codex"?"Codex":"Claude";
 const sessionTitle=s=>s.name==="Oturum"?"Oturum · "+recentTime(s.last):s.name;
 const memberName=a=>a.primary||a.role==="Subagent"||!a.role?OfficeModel.agentLabel(a,groupOf(a)):title(a);
+const projectDesk=a=>a.primary&&!!a.projectName&&!!data.hub&&!view.project&&!view.provider&&!view.session;
 function deskName(a){
   if(!a.primary){
     const label=memberName(a);
@@ -330,9 +331,7 @@ function deskName(a){
     if(a.projectName&&matches.every(b=>b===a||b.projectId!==a.projectId))return label+" · "+a.projectName;
     return label+" #"+(matches.map(key).sort().indexOf(key(a))+1);
   }
-  const peers=members.filter(b=>b.primary&&b.provider===a.provider).map(key).sort();
-  const number=peers.length>1?" "+(peers.indexOf(key(a))+1):"";
-  return memberName(a)+number+" · "+provider(a);
+  return OfficeModel.mainDesk(a,members,projectDesk(a));
 }
 function button(label,cls,action,pressed){
   const b=element("button",null,cls);
@@ -526,9 +525,14 @@ function fitFloor(){
   team.forEach((a,i)=>{
     const [x,y]=floor.positions[i];
     const label=deskName(a);
-    const b=button(label,"tag",()=>choose(a),key(a)===selected);
+    const overview=projectDesk(a);
+    const b=button(overview?a.projectName:label,"tag",()=>choose(a),key(a)===selected);
+    if(overview){
+      b.dataset.provider=a.provider;
+      b.append(element("span",label.slice(a.projectName.length),"service"));
+    }
     b.dataset.tone=tone(a);b.dataset.key=key(a);
-    b.title=[label,a.primary?"":provider(a),status(a),lastAction(a),a.projectName,groupOf(a)?.name].filter(Boolean).join(" · ");
+    b.title=[label,overview?memberName(a):a.primary?"":provider(a),status(a),lastAction(a),overview?"":a.projectName,groupOf(a)?.name].filter(Boolean).join(" · ");
     b.setAttribute("aria-label",b.title);
     const fraction=Math.min(.86,166*floor.scale/floor.width);
     b.style.width=fraction*100+"%";
@@ -640,8 +644,9 @@ function render(){
   renderTree();renderRecent(groups);renderRoles();fitFloor();
   const a=members.find(r=>key(r)===selected);
   const action=a&&lastAction(a);
-  const actor=a&&(groups.length>1?deskName(a):memberName(a));
-  $("spotlight").textContent=a?[actor,activityLabel(a),a.projectName].filter(Boolean).join(" · "):"";
+  const overview=a&&projectDesk(a);
+  const actor=a&&(overview||groups.length>1?deskName(a):memberName(a));
+  $("spotlight").textContent=a?[actor,activityLabel(a),overview?"":a.projectName].filter(Boolean).join(" · "):"";
   $("activity").hidden=!a;
   $("actor").textContent=a?actor+" · Son işlem":"";
   $("operation").textContent=action?activityLabel(a):a?.task?"Görev bildirimi":"İşlem bilgisi yok";
@@ -660,8 +665,8 @@ function render(){
     view.session&&!workerCount?"Bu oturumda alt ajan kaydı yok.":
     workerCount?"Önceki ajanların durumlarını geçmişten inceleyebilirsin.":"Ajanlar çalışmaya başladığında burada görünür.";
   $("focus").textContent=actor||msg;
-  $("signal").textContent=a?[a.primary&&groups.length>1?"":provider(a),status(a),recentTime(a.last||a.at)].filter(Boolean).join(" · "):"";
-  $("assignment").textContent=a?(hub?a.projectName+" › "+sessionTitle(groupOf(a))+(a.task?" · "+a.task:""):summary(a)):details;
+  $("signal").textContent=a?[overview?memberName(a):a.primary&&groups.length>1?"":provider(a),status(a),recentTime(a.last||a.at)].filter(Boolean).join(" · "):"";
+  $("assignment").textContent=a?(hub?(overview?"":a.projectName+" › ")+sessionTitle(groupOf(a))+(a.task?" · "+a.task:""):summary(a)):details;
   $("assignment").title=$("assignment").textContent;
   if(action){
     $("assignment").prepend(element("span",action,"compact-action"));

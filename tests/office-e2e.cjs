@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {createInterface} = require("node:readline");
 const {chromium} = require("playwright-core");
-const output = path.resolve("build/office-evidence");
+const output = path.resolve(process.argv[2]||"build/office-evidence");
 
 async function check(){
   const fixture=spawn(process.env.PYTHON||"python",["-u","tests/office_scenarios.py"],{
@@ -35,7 +35,7 @@ async function check(){
     async function load(value){
       fixture.stdin.write(JSON.stringify(value)+"\n");
       assert.equal((await lines.next()).value,"ready");
-      await total(value==="mixed"?12:value);
+      await total(value==="mixed"?12:value==="pair"?2:value);
     }
     async function settle(){
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -108,9 +108,22 @@ async function check(){
       return r.top>=tree.top-1&&r.bottom<=tree.bottom+1;
     }));
     await select("#tree .all").click();
+    await load("pair");
+    await capture("two-projects",2);
+    assert.deepEqual((await select(".tag").allTextContents()).sort(),["AtlasDemo · Codex","Pusula · Codex"]);
+    await select(".tag").filter({hasText:"Pusula"}).click();
+    assert.equal(await select("#focus").innerText(),"Pusula · Codex");
+    assert.equal(await select("#assignment").innerText(),"Sipariş akışı");
+    await size(390,844);
+    await capture("two-projects-mobile",2);
+    assert.ok(await select(".tag span").evaluateAll(spans=>spans.every(s=>s.scrollWidth<=s.clientWidth+1)));
+    await size(1440,900);
     await load("mixed");
     await capture("mixed",12);
-    assert.equal(await select("#focus").innerText(),await select(".tag[aria-pressed=true]").innerText());
+    assert.equal(await select("#focus").innerText(),await select(".tag[aria-pressed=true]").textContent());
+    assert.deepEqual((await select(".tag[data-provider]").allTextContents()).sort(),[
+      "Atlas · Claude","Atlas · Codex 1","Atlas · Codex 2","Pusula · Claude","Pusula · Codex"
+    ]);
     assert.equal(await select("#tree .chat").count(),5);
     await select("#tree .folder .group").filter({hasText:"Atlas"}).click();
     await capture("project",6);
@@ -120,6 +133,7 @@ async function check(){
     await capture("provider",4);
     await select("#tree .chat").filter({hasText:"Harita görünümü"}).click();
     await capture("session",3);
+    assert.equal(await select(".tag[aria-pressed=true]").textContent(),"Ana ajan · Codex");
     assert.equal(await select("#tree .worker[data-tone=live]").count(),3);
     assert.equal(await select("#operation").innerText(),"Terminal komutu");
     await select("#tree .worker").filter({hasText:"Arayüz"}).click();

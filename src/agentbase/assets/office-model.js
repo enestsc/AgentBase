@@ -135,6 +135,13 @@ const OfficeModel = (() => {
     const ids=session.rows.filter(b=>!b.primary&&(!b.role||b.role==="Subagent")).map(key).sort();
     return "Alt ajan "+(ids.indexOf(key(a))+1);
   }
+  function mainDesk(a,team,overview){
+    const project=overview&&a.projectName;
+    const peers=team.filter(b=>b.primary&&b.provider===a.provider&&(!project||b.projectId===a.projectId)).map(key).sort();
+    const number=peers.length>1?" "+(peers.indexOf(key(a))+1):"";
+    const service=a.provider==="codex"?"Codex":"Claude";
+    return project?project+" · "+service+number:"Ana ajan"+number+" · "+service;
+  }
   function desks(rows,width,height,selected){
     const columns=Math.max(2,Math.min(5,Math.floor(width/175)));
     const limit=columns*(height>=338?3:height>=158?2:1);
@@ -142,6 +149,6 @@ const OfficeModel = (() => {
     const start=Math.floor(index/limit)*limit;
     return {start,limit,rows:rows.slice(start,start+limit)};
   }
-  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,inScope,scope,roster,agentLabel,fit,raster};
+  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,inScope,scope,roster,agentLabel,mainDesk,fit,raster};
 })();
 if(typeof module!=="undefined")module.exports=OfficeModel;

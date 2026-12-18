@@ -127,6 +127,8 @@ canvas{image-rendering:pixelated}
 .tag[aria-pressed=true]{background:#183f4b;color:#b7ffe7;border-color:#82ffda}
 .tag:before{background:#7efbd6}
 .tag.compact{font-size:clamp(11px,1.2cqw,12px);gap:4px;padding-inline:3px}
+.tag .service{flex:none;font-size:max(11px,.92em);font-weight:550;color:#aed3ff}
+.tag[data-provider=claude] .service{color:#ffc19c}
 .entry .last-action{grid-column:2;color:var(--mint)}
 #cat{position:absolute;left:50%;transform:translate(-50%,50%);min-height:24px;min-width:32px;background:none;border:none;padding:0}
 #cat:after{content:"♥";position:absolute;top:-40%;color:#ff91af;opacity:0;font-size:clamp(14px,3cqw,28px)}
