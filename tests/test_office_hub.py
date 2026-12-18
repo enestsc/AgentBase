@@ -64,6 +64,96 @@ class AllProjectsTests(unittest.TestCase):
     def read(self):
         return snapshot(self.home, OfficeHub())
 
+    def test_last_action_is_per_worker_allowlisted_and_resets_on_next_turn(self):
+        self.add_codex("Atlas", "lead")
+        self.add_codex("Atlas", "worker", parent="lead")
+
+        def append(tid, kind, **fields):
+            path = self.codex / "sessions" / ("rollout-" + tid + ".jsonl")
+            with path.open("ab") as stream:
+                stream.write(line({"timestamp": stamp(NOW), "type": "response_item", "payload": {"type": kind, **fields}}))
+
+        append("lead", "function_call", name="js", namespace="mcp__cua_repl", arguments="secret-text")
+        append("worker", "custom_tool_call", id="secret-id", name="apply_patch", input="secret-path")
+        append("worker", "function_call_output", output="secret-result")
+        rows = self.read()["agents"]
+        self.assertEqual({a["primary"]: a.get("activity") for a in rows}, {True: "browser", False: "edit"})
+        self.assertTrue(all(a["activityAt"] == NOW for a in rows))
+        self.assertNotIn("secret-", json.dumps(rows))
+        append("lead", "function_call", name="secret-plugin", arguments="secret-arguments")
+        append("worker", "function_call", name="js", namespace="secret-name")
+        rows = self.read()["agents"]
+        self.assertEqual({a.get("activity") for a in rows}, {"tool"})
+        self.assertNotIn("secret-", json.dumps(rows))
+        with (self.codex / "sessions/rollout-lead.jsonl").open("ab") as stream:
+            for kind in ["task_complete", "task_started"]:
+                stream.write(line({"timestamp": stamp(NOW), "type": "event_msg", "payload": {"type": kind}}))
+        root = next(a for a in self.read()["agents"] if a["primary"])
+        self.assertNotIn("activity", root)
+        self.assertNotIn("activityAt", root)
+
+    def test_claude_only_uses_the_current_tool_type_not_content(self):
+        file = self.add_claude("Atlas", "secret-chat")
+        with file.open("ab") as stream:
+            row = {"sessionId": "secret-chat", "timestamp": stamp(NOW), "cwd": str(self.home / "Atlas"),
+                   "type": "assistant", "message": {"stop_reason": "tool_use", "content": [
+                       {"type": "text", "text": "secret-text"}, {"type": "tool_use", "name": "Read", "input": "secret-file"}]}}
+            stream.write(line(row))
+        os.utime(file, (NOW, NOW))
+        agent, = self.read()["agents"]
+        self.assertEqual(agent.get("activity"), "read")
+        self.assertEqual(agent["activityAt"], NOW)
+        self.assertNotIn("secret-", json.dumps(agent))
+        with patch("agentbase.office_hub.time.time", return_value=NOW+300):
+            stale, = self.read()["agents"]
+            self.assertTrue(stale["stale"])
+            self.assertNotIn("activity", stale)
+            self.assertNotIn("activityAt", stale)
+        with file.open("ab") as stream:
+            row["message"]["stop_reason"] = "end_turn"
+            stream.write(line(row))
+        os.utime(file, (NOW, NOW))
+        agent, = self.read()["agents"]
+        self.assertNotIn("activity", agent)
+        self.assertEqual(agent["state"], "done")
+
+    def test_malformed_records_cannot_start_or_refresh_a_turn(self):
+        self.add_codex("Atlas", "lead", at=NOW-500)
+        path = self.codex / "sessions/rollout-lead.jsonl"
+        with path.open("ab") as stream:
+            stream.write(line({"timestamp": stamp(NOW), "type": "response_item", "payload": {"type": "message"}})[:-3]+b"\n")
+        self.assertTrue(self.read()["agents"][0]["stale"])
+        with path.open("ab") as stream:
+            stream.write(line({"timestamp": stamp(NOW), "type": "event_msg", "payload": {"type": "task_started"}})[:-3]+b"\n")
+        self.assertEqual(self.read()["agents"][0]["state"], "unknown")
+        file = self.add_claude("Atlas", "chat", reason="end_turn")
+        with file.open("ab") as stream:
+            stream.write(line({"timestamp": stamp(NOW), "type": "assistant", "cwd": str(self.home/"Atlas"),
+                               "sessionId": "chat", "message": {}}))
+        os.utime(file, (NOW, NOW))
+        self.assertEqual(next(a for a in self.read()["agents"] if a["provider"] == "claude")["state"], "done")
+
+    def test_new_heartbeat_formats_refresh_only_an_existing_open_turn(self):
+        for kind in ["task_started", "task_complete", "other"]:
+            self.add_codex("Atlas", kind, kind=kind, at=NOW-500)
+            with (self.codex / f"sessions/rollout-{kind}.jsonl").open("ab") as stream:
+                stream.write(line({"timestamp": stamp(NOW), "type": "token_usage_record", "payload": {"hidden": 1}}))
+        rows = self.read()["agents"]
+        self.assertCountEqual([(a["state"], a["stale"]) for a in rows], [("working", False), ("done", False), ("unknown", False)])
+        self.assertNotIn("hidden", json.dumps(rows))
+
+    def test_stale_malformed_or_untrusted_tool_cannot_claim_an_edit(self):
+        self.add_codex("Atlas", "lead", at=NOW-500)
+        for at, fields, expect in [(NOW-400, {"name": "apply_patch"}, None),
+                                   (NOW, {"name": "apply_patch", "namespace": "private-extension"}, "tool"),
+                                   (NOW, {"name": ["apply_patch"]}, None)]:
+            with (self.codex / "sessions/rollout-lead.jsonl").open("ab") as stream:
+                stream.write(line({"timestamp": stamp(at), "type": "response_item",
+                                   "payload": {"type": "function_call", **fields}}))
+            agent, = self.read()["agents"]
+            self.assertEqual(agent.get("activity"), expect)
+            self.assertNotIn("private-extension", json.dumps(agent))
+
     def test_worktree_and_nested_cwd_stay_under_original_project(self):
         self.add_codex("Alpha", "root")
         self.add_codex("other/worktree", "child", parent="root")

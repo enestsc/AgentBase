@@ -22,8 +22,20 @@ başlıkta kalır. Tek başına çalışan ana ajan toplamda bir kişi sayılır
 da çalışıyorsa toplam üç olur. Ana ajanın turu biterse yalnızca çalışmaya devam
 eden alt ajanlar sayılır. Bir oturumu seçtiğinde ana ajanın son durumunu da görürsün.
 Elle veya kancayla bildirilen çalışanlar ayrıca kendi bildirimlerine göre gösterilir.
-Tamamlanan ajanları oturumun altında ya da **Hareketler → Ajanlar** içinde bulabilirsin.
+Seçili sohbetin canlı ajanları sol panelde ve dar ekranda odanın altında görünür.
+**Tamamlananlar** satırını açarak önceki turları inceleyebilirsin. Bekleyen, eski
+veya belirsiz sinyaller de varsa bu bölüm **Masada olmayanlar** adını alır.
+Bir kayda tıklamak çalışma geçmişini açar. Büyük ekiplerde oklar masa grupları
+arasında geçiş yapar. Listeden bir çalışanı seçmek onun masasına gider.
 Aramada Türkçe karakterleri ve ajan adlarını kullanabilirsin.
+
+**Son işlem** seçili ajanın son gözlenen araç türünü ve işlem saatini gösterir.
+Örneğin dosya okuma, terminal komutu veya alt ajan çağrısı görebilirsin.
+Dar ekranda ayrıntı masaların altındadır. Bu bilgi bir işlemin amacını,
+başarısını veya hâlâ sürdüğünü kanıtlamaz. Tanınmayan araçlar **Araç çağrısı**
+olarak görünür. Komutlar, araç girdileri, çıktılar ve sohbet içeriği iletilmez.
+Önceki turun işlemi yeni tura taşınmaz. Claude için son geçerli olayda araç
+bilgisi yoksa yalnızca durum gösterilir.
 
 Dar ekranda paneli sol üstteki simgeyle aç. Daha fazla masa varsa oklarla ilerle.
 Sağ üstten gündüz ve gece temaları arasında geçiş yapabilir, animasyonu duraklatabilir
@@ -103,7 +115,9 @@ Bu seçenek Codex'in değişebilen iç biçimlerine bağlıdır. Office, `CODEX_
 Olay işaretlerini yerelde ararken her eşleşen oturum dosyasının sonundan
 en fazla 8 MiB okur. Oturum metni panoya veya Office kaydına aktarılmaz. İşaret bulunamazsa,
 biçim değişirse veya verilere erişilemezse durum belirsiz kalabilir.
-Claude Code için otomatik izleme yalnızca kancalarla çalışır.
+Çok uzun bir turda başlangıç işareti son 8 MiB dışında kalırsa durum
+belirsiz olabilir. **Tüm projeler** görünümü Claude Code'un yerel kayıtlarını
+kancasız okur. Tek projeye bildirim göndermek için isteğe bağlı kancalar vardır.
 
 ## İlk bildirimi gönder
 

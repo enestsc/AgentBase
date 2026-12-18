@@ -21,7 +21,16 @@ desk and counts once, even without children. Each active child counts separately
 The main agent can finish before a child. Manual signals and hooks still count
 their own active workers. Finished agents appear under the selected conversation
 and in **Hareketler → Ajanlar**. On small screens use the top-left panel
-button. Use the desk arrows to reach larger teams.
+button. Use the desk arrows to reach larger teams or select a worker to show
+its desk. Open **Tamamlananlar** to see finished workers. The disclosure reads
+**Masada olmayanlar** if it also contains stale, waiting or unknown signals.
+
+**Son işlem** shows the last observed tool category and time for the selected
+agent. On small screens this appears under the desks. A tool call cannot prove
+intent, success or continued execution. Unrecognized tools get a generic
+label. Neither raw tool names nor their arguments, results or conversation text
+are sent as activity. A new turn clears the previous category. Claude activity
+uses only the latest valid message when it contains tool metadata.
 
 The top-right controls switch between day and night, pause animation or
 expand the room. The browser remembers the theme. If native fullscreen is
@@ -97,8 +106,9 @@ This mode depends on private Codex formats. It opens `state_5.sqlite` under
 `CODEX_HOME` (default `~/.codex`) read-only and scans up to the last 8 MiB of
 each matching session file locally for event markers. Session text never
 enters the dashboard or Office log. Missing markers, incompatible formats or
-unavailable data can yield unknown state. Claude Code supports automatic
-monitoring through hooks only.
+unavailable data can yield unknown state, including a long turn whose start
+fell outside the 8 MiB window. The all-projects view reads local Claude Code
+logs without hooks. Hooks can optionally report to the project office.
 
 ## Send your first signal
 

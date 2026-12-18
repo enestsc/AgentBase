@@ -114,9 +114,17 @@ const OfficeModel = (() => {
     return result;
   }
   const teamFor=(groups,online)=>groups.flatMap(s=>s.rows).filter(a=>active(a,online));
+  function roster(rows,online){
+    const seated=[],away=[];
+    for(const row of rows)(active(row,online)?seated:away).push(row);
+    return {seated,away};
+  }
+  function inScope(s,view){
+    return (!view.project||s.projectId===view.project)&&(!view.provider||s.provider===view.provider)&&
+      (!view.session||s.identity===view.session);
+  }
   function scope(sessions,view,online){
-    const groups=sessions.filter(s=>(!view.project||s.projectId===view.project)&&
-      (!view.provider||s.provider===view.provider)&&(!view.session||s.identity===view.session));
+    const groups=sessions.filter(s=>inScope(s,view));
     const team=teamFor(groups,online);
     const leads=team.filter(a=>a.primary).length;
     return {groups,team,leads,helpers:team.length-leads};
@@ -134,6 +142,6 @@ const OfficeModel = (() => {
     const start=Math.floor(index/limit)*limit;
     return {start,limit,rows:rows.slice(start,start+limit)};
   }
-  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,scope,agentLabel,fit,raster};
+  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,inScope,scope,roster,agentLabel,fit,raster};
 })();
 if(typeof module!=="undefined")module.exports=OfficeModel;

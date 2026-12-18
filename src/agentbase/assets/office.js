@@ -29,6 +29,13 @@ const summary = a => a.source==="recent" ? a.task||a.sessionName||(a.primary?"An
   a.source !== "hook" ? a.task : a.state==="stopped" ? "Oturum sona erdi" : "Görev ayrıntısı paylaşılmadı";
 const shortId = a => a.id.length>12 ? a.id.slice(0,10)+"…" : a.id;
 const active = a => OfficeModel.active(a,online);
+const activities = new Map(Object.entries({
+  terminal:"Terminal komutu",edit:"Dosya düzenleme",read:"Dosya okuma",search:"Dosya arama",
+  delegate:"Alt ajan çağrısı",coordinate:"Ekip iletişimi",wait:"Ajan bekleme",plan:"Plan güncelleme",
+  browser:"Tarayıcı işlemi",web:"Web araştırması",image:"Görsel inceleme",tool:"Araç çağrısı"
+}));
+const activityLabel = a => active(a)&&a.activityAt ? activities.get(a.activity)||"" : "";
+const lastAction = a => activityLabel(a)?"Son işlem · "+activityLabel(a)+" · "+recentTime(a.activityAt):"";
 const status = a => a.source==="catalog" ? a.access==="read"?"Salt okuma":"Kapsam içi yazma" :
   !online ? "Son kayıt" : a.stale ? "Sinyal eski" : a.source==="hook"&&a.state==="working" ? "Başladı" :
   a.source==="recent"&&a.provider==="claude"&&a.state==="working"?"Son etkinlik":
@@ -308,7 +315,7 @@ function glyph(name){
 for(const el of document.querySelectorAll("[data-icon]"))el.prepend(glyph(el.dataset.icon));
 for(const id of ["browse","session","past"])$(id).append(glyph("right"));
 const defaultInfo=$("info").textContent;
-let sessions=[],members=[],view={},folded=new Set(),pageState;
+let sessions=[],members=[],view={},folded=new Set(),pageState,showAway=false;
 const mobile=matchMedia("(max-width: 840px)");
 const world=stage.closest(".world");
 const groupOf=a=>sessions.find(s=>s.rows.includes(a));
@@ -316,7 +323,13 @@ const providerName=id=>id==="codex"?"Codex":"Claude";
 const sessionTitle=s=>s.name==="Oturum"?"Oturum · "+recentTime(s.last):s.name;
 const memberName=a=>a.primary||a.role==="Subagent"||!a.role?OfficeModel.agentLabel(a,groupOf(a)):title(a);
 function deskName(a){
-  if(!a.primary)return memberName(a);
+  if(!a.primary){
+    const label=memberName(a);
+    const matches=members.filter(b=>!b.primary&&memberName(b)===label);
+    if(matches.length===1)return label;
+    if(a.projectName&&matches.every(b=>b===a||b.projectId!==a.projectId))return label+" · "+a.projectName;
+    return label+" #"+(matches.map(key).sort().indexOf(key(a))+1);
+  }
   const peers=members.filter(b=>b.primary&&b.provider===a.provider).map(key).sort();
   const number=peers.length>1?" "+(peers.indexOf(key(a))+1):"";
   return memberName(a)+number+" · "+provider(a);
@@ -342,6 +355,7 @@ $("veil").onclick=$("closePanel").onclick=()=>panel(false);
 $("browse").onclick=()=>{panel(true);$("query").focus()};
 function navigate(next={},agent){
   const changed=view.project!==next.project||view.provider!==next.provider||view.session!==next.session;
+  if(changed)showAway=false;
   view=next;selected=agent?key(agent):undefined;
   if(mobile.matches)panel(false);
   render();
@@ -365,6 +379,29 @@ function choose(a){
   if(!a)return;
   selected=key(a);
   render();
+  // Only explicit navigation should move a roster the user may be reading.
+  for(const [list,ref] of [[$("tree"),selected],[$("recentList"),"recent"+selected]]){
+    if(!list.clientHeight||list.closest("[inert]"))continue;
+    const row=[...list.children].find(el=>el.dataset.ref===ref);
+    row?.scrollIntoView({block:"nearest"});
+  }
+}
+function rosterRows(s,showHistory,add,includeAway=false){
+  const {seated,away}=OfficeModel.roster(s.rows,online);
+  for(const a of seated)add(a);
+  if(!showHistory||!away.length)return;
+  const expanded=showAway||includeAway;
+  const finished=away.every(a=>online&&["done","idle","stopped","completed"].includes(a.state));
+  const fold=button(finished?"Tamamlananlar":"Masada olmayanlar","worker disclosure",()=>{
+    showAway=!showAway;renderTree();renderRecent(OfficeModel.scope(sessions,view,online).groups);
+  });
+  fold.removeAttribute("aria-pressed");
+  fold.setAttribute("aria-expanded",expanded);
+  fold.disabled=includeAway;
+  fold.prepend(glyph("right"));fold.append(element("small",String(away.length)));
+  fold.title="Yalnızca güncel çalışma sinyali olan ajanlar masaya oturur.";
+  add(null,fold);
+  if(expanded)for(const a of away)add(a);
 }
 function renderTree(){
   const tree=$("tree"),scroll=tree.scrollTop;
@@ -410,13 +447,15 @@ function renderTree(){
         const stamp=online&&s.count?s.count+" ajan":time(s.last).slice(0,5);
         b.append(element("small",stamp));b.title=name+" · Bu oturumun ekibini göster · "+recentTime(s.last);
         add(b,s.identity);
-        for(const a of s.rows){
-          if(!current&&!active(a))continue;
+        const byAgent=query&&!OfficeModel.search([{label:[s.project,providerName(s.provider),sessionTitle(s)].join(" ")}],query).length;
+        if(!byAgent&&!OfficeModel.inScope(s,view))continue;
+        rosterRows(s,current||byAgent,(a,fold)=>{
+          if(fold){add(fold,"away"+s.identity);return}
           const agent=button(memberName(a),"worker",()=>inspectAgent(s,a),current&&selected===key(a));
           agent.prepend(glyph(a.primary?"crown":"bot"));
-          agent.title=memberName(a)+(active(a)?" · Masaya odaklan":" · Geçmişi göster");
-          agent.dataset.tone=tone(a);agent.append(element("small",status(a)));add(agent,key(a));
-        }
+          agent.title=[memberName(a),status(a),lastAction(a),active(a)?"Masaya odaklan":"Geçmişi göster"].filter(Boolean).join(" · ");
+          agent.dataset.tone=tone(a);agent.append(element("small",activityLabel(a)||status(a)));add(agent,key(a));
+        },!!byAgent);
       }
     }
   }
@@ -446,13 +485,16 @@ function renderRecent(groups){
   const recent=view.project||view.provider||view.session?groups:groups.slice(0,6);
   for(const s of recent){
     if(view.session){
-      for(const a of s.rows){
-        const row=button(memberName(a),"recent",()=>inspectAgent(s,a),selected===key(a));
-        row.dataset.ref="recent"+key(a);row.dataset.tone=tone(a);
-        row.append(element("small",status(a)+" · "+recentTime(a.last||a.at)));
+      rosterRows(s,true,(a,fold)=>{
+        const row=fold||button(memberName(a),"recent",()=>inspectAgent(s,a),selected===key(a));
+        row.dataset.ref=fold?"recentAway":"recent"+key(a);
+        if(a){
+          row.dataset.tone=tone(a);
+          row.append(element("small",lastAction(a)||status(a)+" · "+recentTime(a.last||a.at)));
+        }
         list.append(row);
         if(focused===row.dataset.ref)row.focus({preventScroll:true});
-      }
+      });
       continue;
     }
     const b=button(sessionTitle(s),"recent",()=>selectSession(s),view.session===s.identity);
@@ -483,11 +525,14 @@ function fitFloor(){
   names.replaceChildren();
   team.forEach((a,i)=>{
     const [x,y]=floor.positions[i];
-    const b=button(deskName(a),"tag",()=>choose(a),key(a)===selected);
+    const label=deskName(a);
+    const b=button(label,"tag",()=>choose(a),key(a)===selected);
     b.dataset.tone=tone(a);b.dataset.key=key(a);
-    b.title=[deskName(a),a.primary?"":provider(a),status(a),a.projectName,groupOf(a)?.name].filter(Boolean).join(" · ");
+    b.title=[label,a.primary?"":provider(a),status(a),lastAction(a),a.projectName,groupOf(a)?.name].filter(Boolean).join(" · ");
     b.setAttribute("aria-label",b.title);
-    b.style.width=Math.min(86,166*floor.scale/floor.width*100)+"%";
+    const fraction=Math.min(.86,166*floor.scale/floor.width);
+    b.style.width=fraction*100+"%";
+    b.classList.toggle("compact",fraction*width<170);
     b.style.left=(x+floor.padding)/floor.width*100+"%";b.style.top=(y+42*floor.scale)/floor.height*100+"%";
     names.append(b);
     if(key(a)===last)b.focus({preventScroll:true});
@@ -594,7 +639,14 @@ function render(){
   palette=OfficeModel.palette(members,palette,colors.length);
   renderTree();renderRecent(groups);renderRoles();fitFloor();
   const a=members.find(r=>key(r)===selected);
-  $("spotlight").textContent=a?[memberName(a),provider(a),a.projectName].filter(Boolean).join(" · "):"";
+  const action=a&&lastAction(a);
+  const actor=a&&(groups.length>1?deskName(a):memberName(a));
+  $("spotlight").textContent=a?[actor,activityLabel(a),a.projectName].filter(Boolean).join(" · "):"";
+  $("activity").hidden=!a;
+  $("actor").textContent=a?actor+" · Son işlem":"";
+  $("operation").textContent=action?activityLabel(a):a?.task?"Görev bildirimi":"İşlem bilgisi yok";
+  $("observed").textContent=action?recentTime(a.activityAt):"";
+  $("activity").title=a?[actor,action||"Araç türü bildirilmedi",a.task].filter(Boolean).join(" · "):"";
   const portrait=$("portrait"),ctx=portrait.getContext("2d");
   portrait.hidden=!a;$("vacant").hidden=!!a;
   if(a){ctx.clearRect(0,0,44,44);bot(ctx,22,22,agentColor(a),3)}
@@ -602,14 +654,19 @@ function render(){
   const msg=!online?"Bağlantı kesildi":primary?"Ana ajan · "+status(primary):workerCount?"Çalışan ajan yok":"Masalar boş";
   const details=!online?"Son kayıtlar korunuyor. Bağlantı yeniden deneniyor.":
     view.session&&!group?"Bu oturum son 24 saatlik görünümden çıktı.":
-    primary?.stale?"Ana ajandan beş dakikadır sinyal alınmadı.":
+    primary?.stale?"Ana ajanın sinyali güncel değil. Yeni sinyal bekleniyor.":
+    primary?.state==="unknown"?"Tur bilgisi okunamadı. Ana ajanın çalıştığı doğrulanamıyor.":
     primary?.state==="done"||primary?.state==="idle"?"Ana ajan yeni bir tur başladığında masasına döner.":
     view.session&&!workerCount?"Bu oturumda alt ajan kaydı yok.":
     workerCount?"Önceki ajanların durumlarını geçmişten inceleyebilirsin.":"Ajanlar çalışmaya başladığında burada görünür.";
-  $("focus").textContent=a?memberName(a):msg;
-  $("signal").textContent=a?provider(a)+" · "+status(a)+" · "+recentTime(a.last||a.at):"";
+  $("focus").textContent=actor||msg;
+  $("signal").textContent=a?[a.primary&&groups.length>1?"":provider(a),status(a),recentTime(a.last||a.at)].filter(Boolean).join(" · "):"";
   $("assignment").textContent=a?(hub?a.projectName+" › "+sessionTitle(groupOf(a))+(a.task?" · "+a.task:""):summary(a)):details;
   $("assignment").title=$("assignment").textContent;
+  if(action){
+    $("assignment").prepend(element("span",action,"compact-action"));
+    $("assignment").title=action+" · "+$("assignment").title;
+  }
   $("session").hidden=!a||!hub||!!view.session;
   $("session").onclick=()=>selectSession(groupOf(a),a);
   $("past").hidden=!workerCount||!$("session").hidden||workerCount===members.length;
@@ -636,6 +693,7 @@ function render(){
       line.tabIndex=-1;line.dataset.key=key(row);
       line.append(element("span",recentTime(row.last||row.at),"when"),element("b",memberName(row)),
         element("span",status(row)),element("span",hub?origin(row)+" · "+sessionTitle(groupOf(row)):provider(row)+" · "+summary(row)));
+      if(lastAction(row))line.append(element("span",lastAction(row),"last-action"));
       log.append(line);continue;
     }
     if(hub&&tab!=="edits"){

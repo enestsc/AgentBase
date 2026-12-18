@@ -6,6 +6,14 @@ const {key,active,isPast,room,search,visible} = require("../src/agentbase/assets
 const workers=Array.from({length:19},(_,i)=>({
   id:String(i),provider:i%2?"claude":"codex",projectId:i<8?"A":"B",group:"g"+(i%4),state:"working"
 }));
+test("roster keeps only working desks above the inactive disclosure",()=>{
+  const {roster}=require("../src/agentbase/assets/office-model.js");
+  const away=[{state:"idle"},{state:"done"},{state:"working",stale:true},{state:"unknown"}];
+  const seated=workers.slice(0,3);
+  const mixed=[away[0],seated[0],...away.slice(1),...seated.slice(1)];
+  assert.deepEqual(roster(mixed,true),{seated,away});
+  assert.deepEqual(roster(mixed,false),{seated:[],away:mixed});
+});
 test("Turkish names, project codes and short IDs are searchable together",()=>{
   const items=[{label:"İş Akışı · Codex · a0123"},{label:"Güvenlik · Claude · b42"}];
   assert.deepEqual(search(items,"is akisi  A012"),[items[0]]);

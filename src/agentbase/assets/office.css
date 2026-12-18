@@ -78,6 +78,12 @@ h2{font-size:17px;letter-spacing:-.25px}
 #tree .worker{width:calc(100% - 56px);margin-left:56px;font-weight:550}
 .worker .glyph{width:16px;color:var(--state)}
 .worker .crown{color:var(--gold);fill:color-mix(in srgb,var(--gold) 18%,transparent)}
+.worker[data-tone=live] small{color:var(--mint)}
+.disclosure .glyph{color:var(--muted);transition:transform .16s ease-out}
+.disclosure[aria-expanded=true] .glyph{transform:rotate(90deg)}
+#tree .disclosure,#recent .disclosure{color:var(--muted);font-weight:500}
+#recent .disclosure{width:100%;justify-content:flex-start;gap:6px;padding:0 5px}
+#recent .disclosure small{margin-left:auto}
 #tree .chat[aria-pressed=true],#tree .worker[aria-pressed=true]{color:var(--accent);font-weight:600}
 #tree .chat:after,#tree .worker:after{position:absolute;content:"";left:-10px;top:0;bottom:0;border-left:1px solid var(--line)}
 #tree button span,.tag span,h1,#project,#focus,#fileInfo,#assignment,#breadcrumb,.recent span,.recent small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -93,6 +99,18 @@ h1{font-size:clamp(20px,1.75vw,28px);line-height:1.25;font-weight:690;letter-spa
 #stats{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;color:var(--sub);font-size:13px;margin-top:4px}
 #stats strong{font-weight:600;color:var(--mint)}
 #stats span{border-left:1px solid var(--line);padding-left:12px}
+#activity{border-left:1px solid var(--line);padding:0 10px 0 18px;font-size:13px;max-width:30%}
+#activity .line{gap:7px;white-space:nowrap}
+#activity .glyph{display:block;width:16px;height:16px;color:var(--mint)}
+#activity strong,#actor{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#activity strong{font-size:14px;font-weight:600}
+#activity time,#actor{color:var(--muted);font-size:12px}
+#activity time{font-variant-numeric:tabular-nums}
+.compact-action,.expanded #activity{display:none}
+@media(max-width:1100px){
+  #activity{display:none}
+  .compact-action{display:block;color:var(--mint);font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+}
 .actions{padding:4px;gap:3px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:inset 0 1px var(--inset)}
 .actions .icon{width:36px;min-height:36px;height:36px}
 .actions .icon:hover,#reset:hover{background:var(--hover);color:var(--ink)}
@@ -108,6 +126,8 @@ canvas{image-rendering:pixelated}
 .tag:hover{color:#fff;background:#332d55}
 .tag[aria-pressed=true]{background:#183f4b;color:#b7ffe7;border-color:#82ffda}
 .tag:before{background:#7efbd6}
+.tag.compact{font-size:clamp(11px,1.2cqw,12px);gap:4px;padding-inline:3px}
+.entry .last-action{grid-column:2;color:var(--mint)}
 #cat{position:absolute;left:50%;transform:translate(-50%,50%);min-height:24px;min-width:32px;background:none;border:none;padding:0}
 #cat:after{content:"♥";position:absolute;top:-40%;color:#ff91af;opacity:0;font-size:clamp(14px,3cqw,28px)}
 #cat:hover:after,#cat.happy:after{opacity:1}
@@ -127,6 +147,11 @@ canvas{image-rendering:pixelated}
 #recent{display:none}
 #drawer{width:min(480px,100vw);height:100dvh;max-height:none;max-width:none;margin:0 0 0 auto;padding:22px;background:var(--surface);border:0;border-left:1px solid var(--line);color:inherit}
 #drawer[open]{animation:slide .18s ease-out}
+#drawer[open]:has(#history:not([hidden])){display:flex;flex-direction:column;overflow:hidden}
+#history{display:flex;flex-direction:column;min-height:0}
+#log{overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-gutter:stable}
+#drawer form,#history .line{flex:none}
+#info{max-height:18dvh;overflow:auto;flex:none}
 @keyframes slide{from{transform:translateX(100%)}}
 #drawer::backdrop,#veil{background:#09091e88}
 form{display:flex;justify-content:flex-end;margin-bottom:12px}
@@ -189,6 +214,8 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
   .recent small{font-weight:400}
 }
 @media(max-height:560px){
+  #drawer{padding:8px 14px}
+  #drawer form,#note,#info{margin-block:2px}
   body{grid-template-rows:44px minmax(0,1fr)}
   #portrait,#vacant,#project,#clock{display:none}
   .top,.dock{padding:5px 10px;gap:6px}

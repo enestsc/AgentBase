@@ -1,0 +1,142 @@
+"""Disposable provider records for exercising the real OfficeHub readers."""
+
+import json
+import os
+import re
+import sqlite3
+import sys
+import threading
+import time
+from contextlib import closing, contextmanager, nullcontext
+from datetime import UTC, datetime
+from itertools import count
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+_ROLES = ("Arayüz", "Sunucu", "Test", "Tasarım", "Veri", "Mimar", "Güvenlik", "Kalite", "Belge")
+_MIXED = (
+    ("Atlas", "codex", "map", "Harita görünümü", 3),
+    ("Atlas", "codex", "route", "Rota hesabı", 1),
+    ("Atlas", "claude", "search", "Arama filtreleri", 2),
+    ("Pusula", "codex", "orders", "Sipariş akışı", 2),
+    ("Pusula", "claude", "tracking", "Kargo takibi", 4),
+)
+
+
+def _stamp(at):
+    return datetime.fromtimestamp(at, UTC).isoformat()
+
+
+def _write(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows), encoding="utf-8")
+
+
+def _team(count, history):
+    yield "", "", count > 0
+    for i in range(count - 1):
+        batch, role = divmod(i, len(_ROLES))
+        yield f"-{i}", _ROLES[role] + (f"-{batch + 1}" if batch else ""), True
+    for i, role in enumerate(("Plan", "Kontrol")[:history]):
+        yield f"-past-{i}", role, False
+
+
+def _codex(db, home, cwd, session, title, suffix, role, working, at):
+    tid = session + suffix
+    path = home / "sessions" / f"rollout-{tid}.jsonl"
+    rows = [{"timestamp": _stamp(at - 10), "type": "event_msg", "payload": {"type": "task_started"}}]
+    if working:
+        tool = {"Arayüz": "apply_patch", "Sunucu": "read_file", "Mimar": "update_plan",
+                "Tasarım": "view_image", "Güvenlik": "web_search"}.get(role, "exec_command")
+        rows.append({"timestamp": _stamp(at), "type": "response_item",
+                     "payload": {"type": "function_call", "name": tool}})
+    else:
+        rows.append({"timestamp": _stamp(at), "type": "event_msg", "payload": {"type": "task_complete"}})
+    _write(path, rows)
+    db.execute("INSERT INTO threads VALUES (?,?,?,?,?,0,?,?)",
+               (tid, str(cwd), str(path), "/root/" + role if suffix else None, at,
+                '{"subagent":"task"}' if suffix else "cli", None if suffix else title))
+    if suffix:
+        db.execute("INSERT INTO thread_spawn_edges VALUES (?,?)", (session, tid))
+
+
+def _claude(home, cwd, session, title, suffix, working, at):
+    folder = home / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(cwd))
+    path = folder / session / "subagents" / f"agent{suffix}.jsonl" if suffix else folder / f"{session}.jsonl"
+    rows = [] if suffix else [{"type": "custom-title", "sessionId": session, "customTitle": title}]
+    tool = {"": "Edit", "-1": "Grep", "-2": "Bash"}.get(suffix, "Read")
+    tools = [{"type": "tool_use", "name": tool}] if working else []
+    rows.append({"type": "assistant", "sessionId": session, "timestamp": _stamp(at), "cwd": str(cwd),
+                 "message": {"content": tools, "stop_reason": "tool_use" if working else "end_turn"}})
+    _write(path, rows)
+
+
+@contextmanager
+def scenarios(hub=None):
+    """Yield load(0..120) for one Codex team or load('mixed') for five teams.
+
+    Pass the serving OfficeHub to synchronize switches with its polling thread.
+    Stop the server before leaving the context, which restores the environment.
+    """
+    with TemporaryDirectory(prefix="office-test-") as tmp, patch.dict(os.environ, CODEX_HOME=tmp, CLAUDE_CONFIG_DIR=tmp):
+        root = Path(tmp).resolve()
+        generations = count()
+
+        def load(value):
+            if value == "mixed":
+                teams = _MIXED
+            elif type(value) is int and 0 <= value <= 120:
+                teams = (("Atlas", "codex", "map", "Harita görünümü", value),)
+            else:
+                raise ValueError("Expected 'mixed' or an integer from 0 to 120")
+
+            # Publish only complete generations. Keep old files valid for in-flight readers.
+            generation = root / str(next(generations))
+            generation.mkdir()
+            codex, claude = generation / "codex", generation / "claude"
+            codex.mkdir()
+            (claude / "projects").mkdir(parents=True)
+            now = int(time.time())
+            with closing(sqlite3.connect(codex / "state_5.sqlite")) as db, db:
+                db.executescript("""
+                    CREATE TABLE threads(id TEXT PRIMARY KEY, cwd TEXT, rollout_path TEXT, agent_path TEXT,
+                        updated_at INT, archived INT, source TEXT, name TEXT);
+                    CREATE TABLE thread_spawn_edges(parent_thread_id TEXT, child_thread_id TEXT);
+                """)
+                for offset, (project, provider, session, title, size) in enumerate(teams):
+                    for suffix, role, working in _team(size, 1 if value == "mixed" else 2):
+                        at = now - offset - (0 if working else 60)
+                        if provider == "codex":
+                            _codex(db, codex, root / project, session, title, suffix, role, working, at)
+                        else:
+                            _claude(claude, root / project, session, title, suffix, working, at)
+            with hub.lock if hub is not None else nullcontext():
+                os.environ.update(CODEX_HOME=str(codex), CLAUDE_CONFIG_DIR=str(claude))
+                if hub is not None:
+                    hub.last_read = float("-inf")
+
+        yield load
+
+
+def serve():
+    # The only control channel is the parent test's stdin pipe. No fixture routes.
+    from agentbase.office import OfficeHub, server
+
+    hub = OfficeHub(session_names=True)
+    with scenarios(hub) as load, server(Path.cwd(), 0, hub) as http:
+        load(0)
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            print(f"http://127.0.0.1:{http.server_port}/", flush=True)
+            for raw in sys.stdin:
+                load(json.loads(raw))
+                print("ready", flush=True)
+        finally:
+            http.shutdown()
+            thread.join()
+
+
+if __name__ == "__main__":
+    serve()

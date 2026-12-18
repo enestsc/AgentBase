@@ -1,0 +1,165 @@
+"use strict";
+
+// Optional development test. Use only a disposable browser profile and the fixture server.
+const assert = require("node:assert/strict");
+const {spawn} = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const {createInterface} = require("node:readline");
+const {chromium} = require("playwright-core");
+const output = path.resolve("build/office-evidence");
+
+async function check(){
+  const fixture=spawn(process.env.PYTHON||"python",["-u","tests/office_scenarios.py"],{
+    env:{...process.env,PYTHONPATH:path.resolve("src")},stdio:["pipe","pipe","inherit"],windowsHide:true
+  });
+  const lines=createInterface({input:fixture.stdout})[Symbol.asyncIterator]();
+  let browser;
+  const errors=[], report=[];
+  try {
+    const url=(await lines.next()).value;
+    assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    browser=await chromium.launch({channel:process.env.OFFICE_BROWSER||"chrome",headless:true});
+    const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:"reduce"});
+    page.setDefaultTimeout(9500);
+    page.on("pageerror",error=>errors.push(error.message));
+    let disconnected=false;
+    await page.route("**/*",route=>{
+      const target=route.request().url();
+      if(disconnected&&target===url+"state")return route.fulfill({status:503,body:""});
+      return target.startsWith(url)?route.continue():route.abort();
+    });
+    const select=selector=>page.locator(selector);
+    const size=(width,height)=>page.setViewportSize({width,height});
+    const total=n=>page.waitForFunction(count=>document.querySelector("#stats strong")?.textContent===count+" çalışan ajan",n);
+    async function load(value){
+      fixture.stdin.write(JSON.stringify(value)+"\n");
+      assert.equal((await lines.next()).value,"ready");
+      await total(value==="mixed"?12:value);
+    }
+    async function settle(){
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    }
+    async function capture(name,expected){
+      if(expected!==null)await total(expected);
+      await settle();
+      const facts=await page.evaluate(()=>{
+        const room=document.querySelector(".world").getBoundingClientRect();
+        const labels=[...document.querySelectorAll(".tag")].map(e=>e.getBoundingClientRect());
+        const intersects=(a,b)=>a.x<b.right&&b.x<a.right&&a.y<b.bottom&&b.y<a.bottom;
+        const pager=document.querySelector("#pager");
+        return {
+          size:[innerWidth,innerHeight],scope:document.querySelector("h1").textContent,
+          visible:labels.length,page:pager.hidden?"":document.querySelector("#page").textContent,
+          overflow:document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight,
+          clipped:labels.some(r=>r.left<room.left-1||r.top<room.top-1||r.right>room.right+1||r.bottom>room.bottom+1),
+          collision:labels.some((r,i)=>labels.slice(i+1).some(s=>intersects(r,s))||
+            (!pager.hidden&&intersects(r,pager.getBoundingClientRect())))
+        };
+      });
+      const entry={name,expected,...facts};
+      console.log(JSON.stringify(entry));
+      await page.screenshot({path:path.join(output,name+".png")});
+      assert.ok(!facts.overflow&&!facts.clipped&&!facts.collision,name);
+      assert.ok(facts.page?facts.visible>0&&facts.visible<expected:facts.visible===(expected??0),name);
+      report.push(entry);
+    }
+    await page.goto(url);
+    await total(0);
+    await select("#tree .chat").click();
+    await capture("idle",0);
+    for(const n of [1,4,5,10,4,1,0,10]){
+      await load(n);
+      assert.equal(await select("#tree .worker:not(.disclosure)").count(),n);
+      if(!report.some(r=>r.expected===n))await capture("team-"+n,n);
+    }
+    await select("#tree .disclosure").press("Enter");
+    assert.equal(await select("#tree .worker:not(.disclosure)").count(),12);
+    await select("#tree .worker[data-tone=done]").filter({hasText:"Plan"}).click();
+    await select("#drawer[open]").waitFor();
+    await capture("history",10);
+    for(const selector of ["#drawer form button","#workers","#log .entry:focus"]){
+      assert.ok(await select(selector).evaluate(e=>{
+        const r=e.getBoundingClientRect();
+        return r.top>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }),selector);
+    }
+    await page.keyboard.press("Escape");
+    await select("#tree .disclosure").click();
+    await size(390,844);
+    await capture("mobile-10",10);
+    await select("#next").click();
+    await capture("mobile-next",10);
+    await select("#prev").click();
+    await size(1440,900);
+    await load(120);
+    const seen=new Set();
+    for(let i=0;i<120;i++){
+      const tags=await select(".tag").evaluateAll(rows=>rows.map(e=>e.dataset.key));
+      for(const key of tags){assert.ok(!seen.has(key),"duplicate desk");seen.add(key)}
+      if(!i)await capture("load-first",120);
+      if(await select("#next").isDisabled())break;
+      await select("#next").click();
+    }
+    assert.equal(seen.size,120);
+    await capture("load-last",120);
+    assert.ok(await select("#tree .worker[aria-pressed=true]").evaluate(e=>{
+      const tree=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect();
+      return r.top>=tree.top-1&&r.bottom<=tree.bottom+1;
+    }));
+    await select("#tree .all").click();
+    await load("mixed");
+    await capture("mixed",12);
+    assert.equal(await select("#focus").innerText(),await select(".tag[aria-pressed=true]").innerText());
+    assert.equal(await select("#tree .chat").count(),5);
+    await select("#tree .folder .group").filter({hasText:"Atlas"}).click();
+    await capture("project",6);
+    assert.equal(await select("h1").innerText(),"Atlas");
+    assert.ok(await select(".tag").evaluateAll(tags=>tags.every(t=>t.title.includes(" · Atlas · "))));
+    await select("#tree .codex .group").filter({hasText:"2 oturum"}).click();
+    await capture("provider",4);
+    await select("#tree .chat").filter({hasText:"Harita görünümü"}).click();
+    await capture("session",3);
+    assert.equal(await select("#tree .worker[data-tone=live]").count(),3);
+    assert.equal(await select("#operation").innerText(),"Terminal komutu");
+    await select("#tree .worker").filter({hasText:"Arayüz"}).click();
+    assert.equal(await select("#operation").innerText(),"Dosya düzenleme");
+    await capture("worker",3);
+    await select("#tree .chat").filter({hasText:"Kargo takibi"}).click();
+    await total(4);
+    await select("#tree .worker").filter({hasText:"Dosya okuma"}).click();
+    assert.equal(await select("#operation").innerText(),"Dosya okuma");
+    await select("#sky").click();
+    await capture("claude",4);
+    await select("#expand").click();
+    await select("body.expanded").waitFor();
+    await capture("fullscreen",4);
+    await select("#expand").click();
+    await select("body:not(.expanded)").waitFor();
+    await select("#sky").click();
+    await size(320,640);
+    await capture("small",4);
+    await size(768,1024);
+    await capture("tablet",4);
+    await size(844,390);
+    await capture("landscape",4);
+    await size(1920,1080);
+    await select("#tree .all").click();
+    await capture("wide",12);
+    disconnected=true;
+    await page.locator("#connection").filter({hasText:"Bağlantı kesildi"}).waitFor();
+    assert.equal(await select(".tag").count(),0);
+    assert.equal(await select("#activity").isVisible(),false);
+    await capture("offline",null);
+    disconnected=false;
+    await capture("reconnected",12);
+    assert.deepEqual(errors,[]);
+    fs.writeFileSync(path.join(output,"checks.json"),JSON.stringify({scenarios:report,uniqueDesks:seen.size,errors},null,2));
+    console.log("OK",report.length,"screenshots,",seen.size,"unique desks");
+  } finally {
+    fixture.stdin.end();
+    if(browser)await browser.close();
+  }
+}
+
+check().catch(e=>{console.error(e);process.exitCode=1});

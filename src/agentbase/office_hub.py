@@ -21,6 +21,9 @@ DAY = 86400
 CAP = 200
 TAIL = 512 * 1024
 _ERRORS = (OSError, ValueError, TypeError, OverflowError, RuntimeError, sqlite3.Error)
+_CLAUDE_TOOLS = {"Read": "read", "Grep": "search", "Glob": "search", "Edit": "edit", "Write": "edit",
+                 "MultiEdit": "edit", "Bash": "terminal", "WebFetch": "web", "WebSearch": "web",
+                 "Agent": "delegate", "Task": "delegate", "TodoWrite": "plan", "SendMessage": "coordinate"}
 _RECENT = """
 SELECT t.id,t.cwd,t.rollout_path,t.agent_path,t.updated_at,e.parent_thread_id,{session_name},t.archived
 FROM threads t LEFT JOIN thread_spawn_edges e ON e.child_thread_id=t.id
@@ -89,10 +92,12 @@ def _codex(home: Path, now: int, names=False):
             name = (label or "").removeprefix("/root/")
             if len(name) > 64 or not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", name):
                 name = "Subagent"
-            turns, last = _read_turns(home, path, tid)
+            turns, last, activity = _read_turns(home, path, tid)
             state, at = turns[-1] if turns else ("unknown", int(updated))
             agent = _agent("codex", project, thread_key(ancestor), thread_key(tid), not parent,
                            name, "stopped" if archived else state, at, max(last, at), now)
+            if not archived and not agent["stale"] and activity and at <= activity[1] <= now:
+                agent.update(activity=activity[0], activityAt=activity[1])
             if names and (display := _display_name(session_name)):
                 agent["sessionName"] = display
             agents.append(agent)
@@ -108,14 +113,25 @@ def _claude_record(line: bytes, session: str, folder: str):
         return None
     if row.get("isMeta") or not isinstance(row.get("message"), dict):
         return None
+    content = row["message"].get("content")
+    if not (isinstance(content, (str, list)) and content) and not (
+        row["type"] == "assistant" and (row["message"].get("stop_reason") or row.get("stopReason"))
+    ):
+        return None
     at = int(datetime.fromisoformat(row.get("timestamp")).timestamp())
-    state = "working"
+    state, activity = "working", None
     if row["type"] == "assistant":
         reason = row["message"].get("stop_reason") or row.get("stopReason")
         if reason in ("end_turn", "stop_sequence", "max_tokens", "refusal"):
             state = "done"
         elif reason not in ("tool_use", "pause_turn", None):
             state = "unknown"
+        if state == "working" and isinstance(content, list):
+            for block in reversed(content):
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    name = block.get("name")
+                    activity = _CLAUDE_TOOLS.get(name, "tool") if isinstance(name, str) and name.strip() else None
+                    break
     # Claude encodes the initial project directory in the log folder. A later
     # tool can run in a subdirectory. Compare prefixes without touching that tree.
     cwd = _local_path(row.get("cwd"))
@@ -123,7 +139,7 @@ def _claude_record(line: bytes, session: str, folder: str):
         if re.sub(r"[^a-zA-Z0-9]", "-", str(parent)).casefold() == folder.casefold():
             cwd = parent
             break
-    return project_identity(str(cwd)), state, at
+    return project_identity(str(cwd)), state, at, activity
 
 
 @lru_cache(maxsize=256)
@@ -190,13 +206,15 @@ def _claude(home: Path, now: int, names=False):
             if not marker:
                 skipped += 1
                 continue
-            project, state, at, display = marker
+            project, state, at, activity, display = marker
             if at < now - DAY:
                 continue
             group = digest("agentbase.claude/" + session)[:12]
             key = group if primary else digest(group + "/" + file.stem)[:12]
             if key not in agents or agents[key]["at"] < at:
                 agents[key] = _agent("claude", project, group, key, primary, "Subagent", state, at, at, now)
+                if activity and not agents[key]["stale"]:
+                    agents[key].update(activity=activity, activityAt=at)
                 if display:
                     agents[key]["sessionName"] = display
         except _ERRORS:
