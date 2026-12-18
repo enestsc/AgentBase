@@ -28,6 +28,12 @@ backed-up migration to one global set of adapters per provider. Managed
 projects share these by default. Use `agentbase init --standalone` to
 keep provider files in a portable project.
 
+Use `agentbase runtime` to check the actual launcher and revision. Preview
+`agentbase routing --enable --dry-run`, then run `agentbase routing --enable`
+to guide Codex and Claude Code in new sessions across projects. Local rules
+and host permissions govern delegation. A new global build must pass the
+compatibility checks for every enrolled project before activation.
+
 ## Credits and upstream projects
 
 The package ships 21 native skills and 19 specialist roles. The optional

@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- Ortak CLI sürüm kontrolü, Codex ve Claude için isteğe bağlı otomatik beceri ve uzman seçimi.
+- Yeni sürümü etkinleştirmeden önce kayıtlı projelerin uyum denetimi ve Proje yönetiminde kısıtların gösterimi.
 - Proje yönetimi ile yerel kurulum keşfi, açık kayıt ve yedekli global geçiş.
 - Ortak rol ve becerileri doğrulayan `doctor`, proje bazında kalıcı kurulum düzeni ve görev özetinde model önerileri.
 

@@ -68,7 +68,7 @@ async function check(){
     await total(0);
     await select("#showUpdates").click();
     await select("#applyUpdates:enabled").waitFor();
-    assert.equal(await select("#updateList li[data-state=ready]").count(),3);
+    assert.equal(await select("#updateList li[data-state=ready]").count(),2);
     assert.equal(await select("#updateList li[data-state=blocked]").count(),1);
     await capture("update-preview",0);
     await size(320,640);
@@ -76,7 +76,7 @@ async function check(){
     assert.ok(await select("#applyUpdates").evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
     await select("#applyUpdates").press("Enter");
     await select("#updateList li[data-state=updated]").first().waitFor();
-    assert.equal(await select("#updateList li[data-state=updated]").count(),3);
+    assert.equal(await select("#updateList li[data-state=updated]").count(),2);
     assert.equal(await select("#updateList li[data-state=blocked]").count(),1);
     await size(1440,900);
     await capture("update-result",0);
@@ -84,6 +84,10 @@ async function check(){
     const deniz=select("#installations li").filter({hasText:"Deniz"});
     await deniz.getByRole("button",{name:/Güncellemelere ekle/}).waitFor();
     assert.equal(await select("#installations li").count(),4);
+    assert.match(await select("#globalRuntime").innerText(),/Global CLI .*aaaaaaa/);
+    assert.match(await select("#routingState").innerText(),/yönlendirme açık/);
+    assert.match(await deniz.locator(".runtime").innerText(),/Global CLI aaaaaaa · Uyumlu/);
+    assert.match(await deniz.locator(".delegation").innerText(),/Alt ajan kısıtlı · Sıralı/);
     assert.equal(await select("#installations li").filter({hasText:"Pusula"}).locator("button").count(),0);
     await capture("project-discovery",0);
     await deniz.locator("button").click();
@@ -96,6 +100,7 @@ async function check(){
     assert.ok(await select("#acceptShare").evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
     await select("#acceptShare").click();
     await deniz.locator(".shared").waitFor();
+    assert.match(await deniz.locator(".delegation").innerText(),/Alt ajan kısıtlı/);
     await capture("project-shared-mobile",0);
     assert.ok(await select("#updatesTitle").evaluate(e=>e.getBoundingClientRect().top>=0));
     assert.ok(await select("#updates").evaluate(e=>e.scrollWidth<=e.clientWidth));
@@ -112,7 +117,7 @@ async function check(){
     await capture("update-undo",0);
     await select("#acceptUndo").click();
     await select("#updateList li[data-state=restored]").first().waitFor();
-    assert.equal(await select("#updateList li[data-state=restored]").count(),3);
+    assert.equal(await select("#updateList li[data-state=restored]").count(),2);
     await page.keyboard.press("Escape");
     await select("#updates").waitFor({state:"hidden"});
     await select("#tree .chat").click();

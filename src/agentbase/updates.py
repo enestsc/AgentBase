@@ -9,9 +9,9 @@ import time
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import __version__
+from . import __version__, routing
 from .adapters import user_files
-from .config import load_config
+from .compatibility import Incompatible, check_project
 from .fs import AgentBaseError, atomic_write, batch_write, confined, digest, json_text, project_lock, read_json
 from .install import MANIFEST, load_manifest, owned_path, prepare, prepare_share, text_at, verify_global
 
@@ -42,6 +42,8 @@ def _check_root(path: Path):
 
 
 def _reason(error):
+    if isinstance(error, Incompatible):
+        return str(error)
     if "Global files" in str(error):
         return "global"
     if "write.lock" in str(error):
@@ -134,10 +136,10 @@ class UpdateCenter:
     def signature(self):
         return digest(json_text([self.installed(), list(map(str, self.projects())), self.latest_backup()]))
 
-    def _global(self, before, release):
+    def _global(self, before, release, route=None):
         before[INSTALL] = text_at(self.home, INSTALL)
         previous = json.loads(before[INSTALL])
-        new = user_files()
+        new = user_files() if route is None else {}
         changes = {}
         # No deletion of retired, upstream or unrelated user tools.
         for name, value in new.items():
@@ -147,7 +149,18 @@ class UpdateCenter:
             if _normalized(old) != previous["files"].get(name):
                 raise AgentBaseError("Local edit detected.")
             changes[name] = value
-        state = previous | {"files": {k: digest(v) for k, v in new.items()}, "version": __version__}
+        state = previous.copy()
+        if route is None:
+            state.update(files={k: digest(v) for k, v in new.items()}, version=__version__)
+        if route is not None or previous.get("routing"):
+            if route:
+                verify_global(self.home, ["codex", "claude"])
+            updates, records = routing.plan(self.home, previous, before, route is not False)
+            changes.update(updates)
+            if records:
+                state["routing"] = records
+            else:
+                state.pop("routing", None)
         if release:
             state["release"] = release
         if state != previous:
@@ -162,7 +175,7 @@ class UpdateCenter:
         changes = record["before"]
         if not isinstance(changes, dict) or set(record["after"]) != set(changes):
             raise AgentBaseError("Malformed backup.")
-        global_names = set(user_files()) | {INSTALL} if root == self.home else set()
+        global_names = set(user_files()) | {INSTALL, *routing.PATHS} if root == self.home else set()
         for name, body in changes.items():
             allowed = name in global_names if root == self.home else (
                 name == MANIFEST or owned_path(name, "block") or owned_path(name, "file"))
@@ -173,7 +186,7 @@ class UpdateCenter:
                 raise AgentBaseError("File changed since upgrade.")
         return changes
 
-    def _process(self, root, batch="", *, undo=False, release="", share=False):
+    def _process(self, root, batch="", *, undo=False, release="", share=False, route=None):
         global_target = root == self.home
         try:
             _check_root(root)
@@ -187,11 +200,12 @@ class UpdateCenter:
                 if undo:
                     changes = self._restore_files(root, before, batch)
                 elif global_target:
-                    changes = self._global(before, release)
+                    changes = self._global(before, release, route)
                 elif share:
-                    verify_global(self.home, load_config(root)["providers"])
+                    verify_global(self.home, check_project(root)["providers"])
                     changes = prepare_share(root, before)
                 else:
+                    check_project(root)
                     changes = prepare(root, update=True, before=before)
                 if not changes:
                     return _row(root, global_target, "current")
@@ -240,6 +254,12 @@ class UpdateCenter:
         roots = [self.home, *(self.projects() if all_projects else [])]
         return self._report([self._process(root) for root in roots])
 
+    def routing(self, enabled, *, dry_run=False):
+        with nullcontext() if dry_run else project_lock(self.directory):
+            self._check_runtime()
+            batch = "" if dry_run else str(time.time_ns())
+            return self._report([self._process(self.home, batch, route=enabled)])
+
     def share(self, root: Path, *, dry_run=False, signature=""):
         root = root.absolute()
         with nullcontext() if dry_run else project_lock(self.directory):
@@ -256,6 +276,13 @@ class UpdateCenter:
             self._check_runtime(release)
             if signature and self.signature() != signature:
                 raise AgentBaseError("Preview expired.")
+            if release:
+                # The candidate must understand registered projects before switching
+                # the shared CLI, even when the request only updates the global build.
+                failures = [row for root in self.projects()
+                            if (row := self._process(root))["state"] == "blocked"]
+                if failures:
+                    return self._report([_row(self.home, True, "blocked", reason="compatibility"), *failures])
             batch = str(time.time_ns())
             rows = []
             for index, root in enumerate([self.home, *(self.projects() if all_projects else [])]):

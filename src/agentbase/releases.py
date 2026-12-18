@@ -22,6 +22,7 @@ PACKAGE = "src/agentbase/"
 # A new packaging layout requires an explicit bootstrap upgrade.
 ALLOWED = re.compile(r"[a-z_]+\.py|assets/(?:[a-z0-9-]+\.(?:html|css|js|md|json)|skills/agentbase-[a-z0-9-]+/SKILL\.md)")
 REQUIRED = {"__init__.py", "__main__.py", "updates.py", "releases.py", "cli.py", "office.py",
+            "routing.py", "compatibility.py", "assets/global-workflow.md",
             "office_peer.py", "office_updates.py", "assets/office-updates.js", "assets/office-model.js",
             "assets/office.html", "assets/office.js", "assets/office.css", "assets/skill-lock.json"}
 

@@ -20,8 +20,8 @@ result before copying the intended folders to your home directory.
 | [`.claude/agents`](https://code.claude.com/docs/en/sub-agents) | Claude Code personal subagents |
 
 Keep unrelated files intact and compare existing entries before replacing them.
-These roles inherit model selection. No global instructions, hooks, API keys or
-provider permissions are changed. Avoid duplicate names in project installations.
+These roles inherit model selection. Copying the adapters leaves global instructions,
+hooks, API keys and provider permissions unchanged. Avoid duplicate names in project installations.
 Use `$agentbase-office` in Codex and `/agentbase-office` in Claude Code.
 
 ## Optional upstream originals
@@ -112,6 +112,24 @@ source/repos, repos, code and dev under the user home, up to three levels,
 1,000 entries and 64 discoveries. It skips links and additional Git worktrees.
 Use **Güncellemelere ekle** to enroll a current installation. Paths stay on the
 server. Each project action requires its own short-lived ticket.
+
+Run `agentbase runtime` from the shell or wrapper in question to confirm the
+active managed CLI and Git revision. Project inventory reports the central build
+and flags known local pins. It cannot inspect every shell or custom wrapper.
+Before activation, a candidate must understand the enrolled configurations,
+manifests, managed files and task graphs. A local `requirements-agentbase.lock`
+or `.venv-agentbase` CLI blocks migration. Review consumers of the pin, point
+their wrappers at the managed launcher and retire the local CLI separately.
+
+After verifying both providers with `agentbase security skills`, preview
+`agentbase routing --enable --dry-run` and run `agentbase routing --enable`.
+The managed block in `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` asks the
+primary session to select relevant installed skills and permitted specialists.
+Start new sessions to load it. This works outside initialized projects too.
+Local restrictions and host permissions still apply. The host decides what to
+invoke. No hooks or model calls are added. `agentbase routing --disable` removes
+only the managed blocks. An edited block or a conflicting override blocks writes.
+Backups under `~/.agentbase-updates` may include private instructions.
 
 The managed launcher uses shared adapters by default. Portable installs
 retain their local adapters with `init --standalone`. For an enrolled

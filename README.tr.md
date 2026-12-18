@@ -29,6 +29,11 @@ seçeneği doğrulanmış yerel rol ve beceri kopyalarını yedekleyip kaldırı
 Yönetilen başlatıcıyla yeni projeler her aracın ortak kullanıcı kurulumunu
 kullanır. Bağımsız dağıtım için `agentbase init --standalone` kullanılabilir.
 
+`agentbase runtime` çalışan CLI sürümünü gösterir. `agentbase routing --enable --dry-run`
+ile önizle, `agentbase routing --enable` ile yeni Codex ve Claude Code oturumlarında
+işe uygun beceri ve uzman seçimini aç. Alt ajan kullanımı proje kurallarına ve araç
+izinlerine bağlıdır. Yeni global sürüm etkinleşmeden önce tüm kayıtlı projeler denetlenir.
+
 ## Kaynaklar ve katkı sahipleri
 
 21 yerleşik beceri ve 19 uzman rolü paketle gelir. [Kullanıcı kurulumuna](docs/user-setup.md)

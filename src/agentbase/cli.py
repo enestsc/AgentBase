@@ -23,6 +23,12 @@ def parser() -> argparse.ArgumentParser:
     app.add_argument("--version", action="version", version=__version__)
     app.add_argument("--project", type=Path, default=Path.cwd(), help="Existing project root (default: current directory)")
     commands = app.add_subparsers(dest="command", required=True)
+    commands.add_parser("runtime", help="Report the running CLI and the active global revision")
+    routing = commands.add_parser("routing", help="Manage user-level Codex and Claude guidance")
+    switch = routing.add_mutually_exclusive_group(required=True)
+    switch.add_argument("--enable", action="store_true")
+    switch.add_argument("--disable", action="store_true")
+    routing.add_argument("--dry-run", action="store_true")
     office.register_parser(commands)
     security.register_parser(commands)
     lead = commands.add_parser("orchestrate", help="Preview a specialist task plan without starting workers")
@@ -161,13 +167,23 @@ def run(args: argparse.Namespace) -> dict | str:
     root = args.project.resolve()
     if args.command == "office":
         return office.run(args, root)
-    if args.command in ("upgrade", "projects"):
+    if args.command in ("upgrade", "projects", "runtime", "routing"):
+        from . import routing
         from .updates import UpdateCenter
+        if args.command == "runtime" and not getattr(args, "managed", False):
+            return {"cli": "standalone", "version": __version__, "revision": ""}
         center = UpdateCenter(Path.home())
         if args.command == "upgrade" and args.enable:
             return center.enable(args.installed_commit)
         if not center.enabled:
             raise AgentBaseError("Enable first with agentbase upgrade --enable.")
+        if args.command == "runtime":
+            center._check_runtime()
+            state = center.installed()
+            return {"cli": "global", "version": __version__, "revision": state["release"] or state["base"],
+                    "routing": routing.status(center.home, state)}
+        if args.command == "routing":
+            return center.routing(args.enable, dry_run=args.dry_run)
         if args.command == "projects":
             from .projects import inventory
             if args.share:
@@ -203,6 +219,9 @@ def run(args: argparse.Namespace) -> dict | str:
             verify_global(Path.home(), providers)
         return install(root, providers=providers, dry_run=args.dry_run, model_policy=args.model_policy, shared=shared)
     if args.command == "update":
+        if getattr(args, "managed", False):
+            from .compatibility import check_project
+            check_project(root)
         return install(root, update=True, dry_run=args.dry_run, model_policy=args.model_policy)
     if args.command == "uninstall":
         return uninstall(root, purge=args.purge, dry_run=args.dry_run)

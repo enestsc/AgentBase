@@ -145,6 +145,7 @@ class SharedProjects(unittest.TestCase):
         install(another)
         listing = self.actions.request("projects", "projects")[1]["rows"]
         self.assertEqual([r["reason"] for r in listing], ["ambiguous", "ambiguous"])
+        self.assertTrue(all(r["compatibility"] == "blocked" for r in listing))
         self.assertTrue(all("ticket" not in row for row in listing))
         self.assertEqual(snapshot(self.root), original)
 

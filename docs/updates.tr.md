@@ -24,6 +24,22 @@ Dairesel ok ile yeniden denetleyebilirsin.
 dosyaların durumunu, kayıtlı projeleri ve yeni bulunan kurulumları görürsün.
 Bu liste son 24 saatte konuştuğun projelerden bağımsızdır.
 
+Paneldeki CLI bilgisi merkezi sürümü ve bilinen yerel kurulum izlerini gösterir.
+Herhangi bir kabuğun veya proje betiğinin kullandığı sürümü doğrulamak için o
+komutla `runtime` çağır. Örneğin `agentbase runtime` çıktısında `cli` alanı
+`global` olmalıdır. `requirements-agentbase.lock` veya `.venv-agentbase` içinde
+yerel bir AgentBase komutu bulunursa geçiş durur. Önce o aracı kullanan
+betikleri ortak başlatıcıya bağla. Merkez bu dosyaları kendiliğinden silmez.
+
+**Otomatik yönlendirme** için bir kez `agentbase routing --enable --dry-run`
+ile önizle ve `agentbase routing --enable` çalıştır. Yeni oturumlarda Codex
+`~/.codex/AGENTS.md`, Claude Code `~/.claude/CLAUDE.md` içindeki ortak talimattan
+işe uygun beceri ve uzmanları seçer. Bunun için projeyi kaydetmek gerekmez.
+Dosyalarda yalnız AgentBase'in işaretli bölümü yönetilir. Kapatmak için
+`agentbase routing --disable` kullan. Bu ayar izinleri değiştirmez, model çağırmaz.
+Panel açık alt ajan kısıtlarını tanımaya çalışır. İzin kararı her zaman aracın
+ve projenin kurallarına bağlıdır. Kısıtlı işte ana ajan beceriyi kendisi uygular.
+
 1. **Yeni bulundu** satırında **Güncellemelere ekle** ile projeyi kaydet.
    Kayıt yalnızca güncellemelerin kapsamını belirler.
 2. **Yerel dosya** sayısını kontrol et. İki araçlı standart bir kurulumda
@@ -88,7 +104,10 @@ geri almak istediğinde kullanılır. Panelde yeniden denetleyip **Son güncelle
 geri al** ile yedek tarihini ve kapsamını görebilirsin. **Geri al** işlemi
 onaylar. Sonradan değiştirdiğin bir dosya varsa o kurulum korunur.
 
-Çakışma, eksik dosya veya yazma kilidi olan proje atlanır. İlgili proje kökünde
+Yeni CLI etkinleşmeden önce aday sürüm tüm kayıtlı projelerin yapılandırmasını,
+yönetilen dosyalarını ve görev planını denetler. Tek bir engel bile varsa eski
+sürüm korunur. Kurulu sürümle eşitlemede çakışma, eksik dosya veya yazma
+kilidi olan proje atlanır. İlgili proje kökünde
 `agentbase update --dry-run` ve `agentbase doctor` ile ayrıntıları incele.
 Global dosya denetimi için `agentbase security skills` kullan. Başarılı her hedef
 ayrı yedeklenir. Yedek ve kayıtlar kullanıcı klasöründeki

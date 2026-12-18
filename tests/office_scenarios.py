@@ -162,10 +162,13 @@ if __name__ == "__main__":
 
         with TemporaryDirectory() as home:
             center = UpdateCenter(Path(home))
-            center.enable()
+            center.enable("a" * 40)
+            assert center.apply(False)["ok"] and center.routing(True)["ok"]
             new = center.home / "Desktop/Deniz"
             new.mkdir(parents=True)
             install(new)
+            with (new / "AGENTS.md").open("ab") as file:
+                file.write("\nAlt ajan açma.\n".encode())
             for name in ("Atlas", "Pusula", "Atlas-arsiv"):
                 path = center.home / name
                 path.mkdir()

@@ -317,6 +317,20 @@ class ReleaseTests(unittest.TestCase):
             with patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}), \
                     patch.object(releases, "check", return_value=("available", sha)), \
                     patch.object(releases, "_files", return_value=files):
+                other = home / "Another"
+                other.mkdir()
+                install(other, shared=True)
+                center.register(other)
+                plan = path / ".agentbase/tasks.json"
+                good = plan.read_bytes()
+                plan.write_bytes(b"{}")
+                before = {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}
+                result = releases.execute(center, False, sha, center.signature())
+                self.assertEqual([r["reason"] for r in result["rows"]], ["compatibility", "tasks"])
+                self.assertEqual(center.installed()["release"], "")
+                self.assertFalse((home / ".agents").exists())
+                self.assertEqual(before, {p: p.read_bytes() for p in before})
+                plan.write_bytes(good)
                 self.assertTrue(releases.execute(center, True, sha, center.signature())["ok"])
                 self.assertEqual(center.installed()["release"], sha)
                 with self.assertRaisesRegex(ValueError, "active build"):

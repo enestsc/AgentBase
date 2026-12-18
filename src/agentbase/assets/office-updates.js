@@ -15,6 +15,8 @@
   const reasons={
     edited:"Yerel düzenleme var", busy:"Yazma kilidi var",
     missing:"Kurulum bulunamadı", invalid:"Dosyalar doğrulanamadı",
+    tasks:"Projenin görev planı doğrulanamadı", pinned:"Yerel CLI veya sürüm sabitlemesi bulundu",
+    compatibility:"Proje uyumsuzluğu nedeniyle mevcut CLI korundu",
     global:"Önce global kurulumu denetle",review:"Proje kökünde agentbase update --dry-run ile denetle",
     ambiguous:"Aynı isimde projeler var. Proje kökünden yönet."
   };
@@ -49,8 +51,8 @@
     const blocked=report.rows.filter(r=>r.state==="blocked").length;
     const changed=report.rows.filter(r=>["updated","restored"].includes(r.state)).length;
     const ready=report.rows.some(r=>r.state==="ready");
-    const globalBlocked=newer&&report.rows[0].state==="blocked";
-    const note=globalBlocked?"Yeni sürüm için önce global kurulumdaki sorunu gider.":
+    const globalBlocked=newer&&blocked>0;
+    const note=globalBlocked?"Yeni sürüm için önce işaretli kurulumları denetle.":
       preview?(newer||ready?"Değişikliklerden önce yedek alınacak.":blocked?"Uygulanabilir değişiklik yok.":"Tüm kurulumlar eşleşiyor."):
         changed+" kurulum değişti.";
     message.textContent=note+(blocked?" "+blocked+(preview?" kurulum korunacak.":" kurulum atlandı."):"");
@@ -138,10 +140,15 @@
     $("cancelShare").focus();
   }
   function renderProjects(data,notice,recent){
+    $("globalRuntime").textContent="Global CLI "+data.version+(data.revision?" · "+data.revision.slice(0,7):"");
+    const route=$("routingState");
+    const states={active:"açık",off:"kapalı",blocked:"kontrol gerekli",pending:"güncelleme bekliyor"};
+    route.textContent="Otomatik yönlendirme "+states[data.routing];
+    route.dataset.tone=data.routing==="blocked"?"warning":"";
     const checks=$("globalChecks");
     checks.replaceChildren();
     for(const [id,name] of [["codex","Codex"],["claude","Claude"]]){
-      const badge=element("span",name+(data.global[id]?" · Doğrulandı":" · Kontrol gerekli"));
+      const badge=element("span",name+(data.global[id]?" · Beceriler ve roller hazır":" · Kontrol gerekli"));
       if(!data.global[id])badge.dataset.tone="warning";
       checks.append(badge);
     }
@@ -154,9 +161,16 @@
       name.prepend(glyph("folder"));
       item.append(name);
       const shared=row.layout==="shared";
-      const providers=(row.providers||[]).map(p=>p==="codex"?"Codex":"Claude").join(" ve ");
+      const providers=(row.providers||[]).map(p=>(p==="codex"?"Codex":"Claude")+(row.access[p]?"":" (eksik)")).join(" ve ");
       item.append(element("p",[row.registered?"Kayıtlı":"Yeni bulundu",providers].filter(Boolean).join(" · ")));
-      if(row.layout)item.append(element("p",shared?"Global beceriler ve ajanlar":row.copies+" yerel dosya",shared&&!row.reason?"shared":""));
+      if(row.layout){
+        const cli=row.cli==="local"?"Yerel CLI":"Global CLI"+(row.revision?" "+row.revision.slice(0,7):"");
+        item.append(element("p",cli+(row.compatibility==="compatible"?" · Uyumlu":" · Kontrol gerekli"),"runtime"));
+        item.append(element("p",shared?"Global beceriler ve ajanlar":row.copies+" yerel dosya",shared&&!row.reason?"shared":""));
+        const limits=row.delegation==="restricted"?"Alt ajan kısıtlı":"Alt ajanlar izne bağlı";
+        const execution=row.execution.mode==="sequential"?"Sıralı":"En fazla "+row.execution.max_concurrency+" eşzamanlı";
+        item.append(element("p",limits+" · "+execution,"delegation"));
+      }
       if(row.reason){
         const note=element("p",reasons[row.reason]||"Kontrol gerekli");
         note.dataset.tone="warning";
@@ -204,6 +218,8 @@
       installs.replaceChildren();
       $("projectCount").textContent="";
       $("globalChecks").replaceChildren();
+      $("globalRuntime").textContent="Global CLI";
+      $("routingState").textContent="";
       status.dataset.tone="warning";
       status.textContent=notice+" "+(failures[err.message]||failures.failed);
     }finally{

@@ -5,6 +5,8 @@ import stat
 from collections import Counter, deque
 from pathlib import Path
 
+from . import routing
+from .compatibility import check_project, delegation, local_cli
 from .config import load_config
 from .fs import AgentBaseError, confined, digest, json_text
 from .install import LOCAL, MANIFEST, check_inventory, load_manifest, prepare, prepare_share, verify_global
@@ -70,7 +72,12 @@ def _inspect(root, registered, globals_ok):
         config = load_config(root)
         shared = manifest.get("layout") == "shared"
         row.update(layout="shared" if shared else "standalone", providers=config["providers"],
-                   model=config["model_policy"], copies=len(manifest["files"].keys() - LOCAL))
+                   model=config["model_policy"], copies=len(manifest["files"].keys() - LOCAL),
+                   execution=config["execution"], delegation=delegation(root),
+                   cli="local" if local_cli(root) else "global")
+        check_project(root)
+        if (registered or shared) and not all(globals_ok[p] for p in config["providers"]):
+            return row | {"reason": "global"}
         if not registered:
             # Web enrollment is only offered for current, complete installations.
             check_inventory(root, manifest)
@@ -79,8 +86,6 @@ def _inspect(root, registered, globals_ok):
             row["action"] = "enroll"
         else:
             prepare_share(root, {})
-            if not all(globals_ok[p] for p in config["providers"]):
-                return row | {"reason": "global"}
             if not shared:
                 row["action"] = "share"
         return row
@@ -90,6 +95,8 @@ def _inspect(root, registered, globals_ok):
 
 def inventory(center, issue=None):
     center._check_runtime()
+    state = center.installed()
+    revision = state["release"] or state["base"]
     registered = center.projects()
     discovered, limited = _discover(center.home)
     roots = registered + sorted(discovered.difference(registered), key=lambda p: str(p).casefold())
@@ -104,12 +111,16 @@ def inventory(center, issue=None):
     rows = []
     for root in roots:
         row = _inspect(root, root in registered, globals_ok)
+        row["revision"] = revision if row.get("cli") == "global" else ""
+        row["access"] = {p: globals_ok[p] for p in row.get("providers", [])}
         if names[root.name.casefold()] > 1:
             row.update(reason="ambiguous", action="")
+        row["compatibility"] = "blocked" if row.get("reason") else "compatible"
         if issue and row["action"]:
             row["ticket"] = issue(root, row["action"], identity(root))
         rows.append(row)
-    return {"rows": rows, "global": globals_ok, "limited": limited}
+    return {"rows": rows, "global": globals_ok, "limited": limited, "version": state["version"],
+            "revision": revision, "routing": routing.status(center.home, state, globals_ok)}
 
 
 def identity(root):

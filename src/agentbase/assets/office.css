@@ -219,7 +219,10 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 #updatePage,#projectPage{display:contents}
 #sharedLibrary{background:var(--raised);border-radius:12px;padding:14px 16px}
 #sharedLibrary b,#globalChecks,#installations b{display:flex;align-items:center;gap:8px}
-#globalChecks{flex-wrap:wrap;margin:8px 0;gap:6px 16px;font-weight:600}
+#globalChecks{flex-wrap:wrap;margin:8px 0;gap:4px 16px;font-weight:600}
+#routingState{margin-top:5px}
+#installations .runtime{color:var(--ink);font-weight:600}
+#installations .delegation{grid-column:1/-1}
 #sharedLibrary p,#globalChecks,#projectCount,#installations p,#scanHelp,#shareNote,#scanStatus{font-size:13px;color:var(--sub)}
 #globalChecks span,#installations .shared,#scanStatus[data-tone=ok]{color:var(--mint)}
 #projectPage [data-tone=warning]{color:var(--gold)}

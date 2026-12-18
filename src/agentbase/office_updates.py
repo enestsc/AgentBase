@@ -40,7 +40,14 @@ class UpdateActions:
         self.project_tickets.clear()
         self.tickets.clear()
         if action == "enroll":
-            from .install import prepare
+            from .compatibility import check_project
+            from .install import load_manifest, prepare, verify_global
+            try:
+                config = check_project(root)
+                if load_manifest(root).get("layout") == "shared":
+                    verify_global(self.center.home, config["providers"])
+            except ERRORS:
+                return 409, {"error": "expired"}
             if prepare(root, update=True, before={}):
                 return 409, {"error": "expired"}
             return 200, self.center.register(root)
@@ -80,7 +87,7 @@ class UpdateActions:
                 excluded = [i for i, row in enumerate(preview["rows"]) if row["state"] == "blocked"]
                 result = releases.execute(self.center, True, preview["candidate"], sig, excluded)
                 for i in excluded:
-                    if i < len(result["rows"]):
+                    if i < len(result["rows"]) and result["rows"][i]["reason"] == "protected":
                         result["rows"][i] = preview["rows"][i]
             return 200, result | {"restart": preview["revision"] != result["revision"]}
         except ERRORS:
