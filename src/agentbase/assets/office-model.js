@@ -106,17 +106,25 @@ const OfficeModel = (() => {
       session.projectId=root.projectId;
       session.provider=root.provider;
       session.name=root.sessionName||"Oturum";
-      // Provider roots describe conversations. Hook and manual records describe workers.
-      session.agents=session.rows.filter(a=>!a.primary);
-      session.working=session.rows.some(a=>active(a,true));
-      session.count=session.agents.filter(a=>active(a,true)).length;
+      // A conversation stays in the tree even after its main agent's turn ends.
+      session.primary=session.rows.find(a=>a.primary);
+      session.count=session.rows.filter(a=>active(a,true)).length;
+      session.working=session.count>0;
     }
     return result;
   }
-  const teamFor=(groups,online)=>groups.flatMap(s=>s.agents).filter(a=>active(a,online));
+  const teamFor=(groups,online)=>groups.flatMap(s=>s.rows).filter(a=>active(a,online));
+  function scope(sessions,view,online){
+    const groups=sessions.filter(s=>(!view.project||s.projectId===view.project)&&
+      (!view.provider||s.provider===view.provider)&&(!view.session||s.identity===view.session));
+    const team=teamFor(groups,online);
+    const leads=team.filter(a=>a.primary).length;
+    return {groups,team,leads,helpers:team.length-leads};
+  }
   function agentLabel(a,session){
+    if(a.primary)return "Ana ajan";
     if(a.role&&a.role!=="Subagent")return a.role;
-    const ids=session.agents.filter(b=>!b.role||b.role==="Subagent").map(key).sort();
+    const ids=session.rows.filter(b=>!b.primary&&(!b.role||b.role==="Subagent")).map(key).sort();
     return "Alt ajan "+(ids.indexOf(key(a))+1);
   }
   function desks(rows,width,height,selected){
@@ -126,6 +134,6 @@ const OfficeModel = (() => {
     const start=Math.floor(index/limit)*limit;
     return {start,limit,rows:rows.slice(start,start+limit)};
   }
-  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,agentLabel,fit,raster};
+  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,scope,agentLabel,fit,raster};
 })();
 if(typeof module!=="undefined")module.exports=OfficeModel;

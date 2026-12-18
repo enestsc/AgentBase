@@ -12,11 +12,15 @@ agentbase office --all-projects --session-names
 ```
 
 Open [Office](http://127.0.0.1:8765/) once. The sidebar groups sessions by
-project and provider. Search by project, session or agent. Select a session
-to see its title in the header. An active conversation may have zero workers.
-Only active children and explicit worker signals occupy desks. Finished workers
-appear under the selected conversation and in **Hareketler → Ajanlar**.
-The back arrow clears the filter. On small screens use the top-left panel
+project and provider. Select a provider to see all its conversations in the project.
+Select a conversation to see its own team. The side chevrons only fold the list.
+The header arrow steps back through provider, project and all projects.
+
+The session title stays in the header. A working main agent occupies a crowned
+desk and counts once, even without children. Each active child counts separately.
+The main agent can finish before a child. Manual signals and hooks still count
+their own active workers. Finished agents appear under the selected conversation
+and in **Hareketler → Ajanlar**. On small screens use the top-left panel
 button. Use the desk arrows to reach larger teams.
 
 The top-right controls switch between day and night, pause animation or

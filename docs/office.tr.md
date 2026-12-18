@@ -12,11 +12,18 @@ agentbase office --all-projects --session-names
 ```
 
 [Ofis](http://127.0.0.1:8765/) tek sekmede çalışır. Sol panelde proje, Codex veya
-Claude ve oturum seç. Oturum adı başlıkta yer alır. Etkin oturum ve çalışan
-ajan sayıları ayrı tutulur. Açık bir konuşmada çalışan alt ajan sayısı sıfır olabilir.
-Masalarda yalnızca etkin alt ajanlar ve açıkça bildirilen çalışanlar yer alır.
+Claude ve oturum seç. Sağlayıcı adına tıkladığında o projenin ilgili sağlayıcıdaki
+tüm oturumlarını görürsün. Sohbet adına tıkladığında yalnızca o konuşmanın
+ekibi görünür. Soldaki küçük oklar listeyi açıp kapatır. Üstteki geri oku seni
+sırayla sağlayıcı, proje ve tüm projeler görünümüne döndürür.
+
+Etkin her konuşmanın çalışan ana ajanı taçlı bir masada görünür. Sohbetin adı
+başlıkta kalır. Tek başına çalışan ana ajan toplamda bir kişi sayılır. İki alt ajan
+da çalışıyorsa toplam üç olur. Ana ajanın turu biterse yalnızca çalışmaya devam
+eden alt ajanlar sayılır. Bir oturumu seçtiğinde ana ajanın son durumunu da görürsün.
+Elle veya kancayla bildirilen çalışanlar ayrıca kendi bildirimlerine göre gösterilir.
 Tamamlanan ajanları oturumun altında ya da **Hareketler → Ajanlar** içinde bulabilirsin.
-Aramada Türkçe karakterleri ve ajan adlarını kullanabilirsin. Geri oku filtreyi temizler.
+Aramada Türkçe karakterleri ve ajan adlarını kullanabilirsin.
 
 Dar ekranda paneli sol üstteki simgeyle aç. Daha fazla masa varsa oklarla ilerle.
 Sağ üstten gündüz ve gece temaları arasında geçiş yapabilir, animasyonu duraklatabilir

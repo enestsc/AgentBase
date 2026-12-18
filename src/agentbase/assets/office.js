@@ -265,7 +265,7 @@ function desk(i,t){
   b(38,10,13,10,"#613e50");b(40,8,9,10,"#efdbb2");b(48,10,4,5,"#efdbb2");b(41,8,7,2,"#713d45");
   b(29,19,16,4,"#ddd0bb");
   if(a){
-    if(a.id==="chief"||a.role==="Orchestrator"){
+    if(a.primary||a.id==="chief"||a.role==="Orchestrator"){
       b(-8,-13,16,4,"#f2a74d");b(-8,-16,3,5,"#ffda77");b(-1,-17,3,6,"#ffda77");b(5,-16,3,5,"#ffda77");
     }else{
       b(-15,-5,5,8,"#282443");b(10,-5,5,8,"#282443");
@@ -279,6 +279,7 @@ function element(tag,txt,cls){
   const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el;
 }
 const icons={
+  crown:"M3 6L8 10L12 4L16 10L21 6L19 17H5ZM6 20H18",
   panel:"M4 4H20Q21 4 21 5V19Q21 20 20 20H4Q3 20 3 19V5Q3 4 4 4ZM9 4V20",
   activity:"M2 12H7L10 4L14 20L17 12H22",
   people:"M3 20V18A5 5 0 0 1 8 13H10A5 5 0 0 1 15 18V20M12.5 7.5A3.5 3.5 0 1 1 5.5 7.5A3.5 3.5 0 0 1 12.5 7.5M16 4.5A3.5 3.5 0 0 1 16 11M17.5 13.5Q21 14.5 21 19",
@@ -313,7 +314,13 @@ const world=stage.closest(".world");
 const groupOf=a=>sessions.find(s=>s.rows.includes(a));
 const providerName=id=>id==="codex"?"Codex":"Claude";
 const sessionTitle=s=>s.name==="Oturum"?"Oturum · "+recentTime(s.last):s.name;
-const memberName=a=>a.primary?"Oturum":a.role==="Subagent"||!a.role?OfficeModel.agentLabel(a,groupOf(a)):title(a);
+const memberName=a=>a.primary||a.role==="Subagent"||!a.role?OfficeModel.agentLabel(a,groupOf(a)):title(a);
+function deskName(a){
+  if(!a.primary)return memberName(a);
+  const peers=members.filter(b=>b.primary&&b.provider===a.provider).map(key).sort();
+  const number=peers.length>1?" "+(peers.indexOf(key(a))+1):"";
+  return memberName(a)+number+" · "+provider(a);
+}
 function button(label,cls,action,pressed){
   const b=element("button",null,cls);
   b.append(element("span",label));b.title=label;b.onclick=action;
@@ -334,14 +341,25 @@ $("toggle").onclick=()=>{panel($("panel").inert);if(!$("panel").inert)$("query")
 $("veil").onclick=$("closePanel").onclick=()=>panel(false);
 $("browse").onclick=()=>{panel(true);$("query").focus()};
 function navigate(next={},agent){
+  const changed=view.project!==next.project||view.provider!==next.provider||view.session!==next.session;
   view=next;selected=agent?key(agent):undefined;
   if(mobile.matches)panel(false);
   render();
+  if(changed)$("recentList").scrollTop=0;
 }
-$("reset").onclick=()=>{$("query").value="";navigate()};
+$("reset").onclick=()=>{
+  $("query").value="";
+  if(view.session&&view.provider)navigate({project:view.project,provider:view.provider});
+  else if(view.provider&&view.project)navigate({project:view.project});
+  else navigate();
+};
 function selectSession(s,a){
   folded.delete(s.projectId);folded.delete(s.projectId+s.provider);
   navigate({project:s.projectId,provider:s.provider,session:s.identity},a);
+}
+function inspectAgent(s,a){
+  selectSession(s,a);
+  if(!active(a))showWorkers(a);
 }
 function choose(a){
   if(!a)return;
@@ -356,7 +374,7 @@ function renderTree(){
   const add=(b,id)=>{b.dataset.ref=id;tree.append(b)};
   const main=button(data.hub?"Tüm projeler":"Tüm oturumlar","all",()=>{$("query").value="";navigate()},!view.project&&!view.provider&&!view.session);
   main.prepend(glyph("layers"));main.append(element("small",sessions.length+" oturum"));add(main,"all");
-  const results=OfficeModel.search(sessions.map(s=>({s,label:[s.project,providerName(s.provider),sessionTitle(s),...s.agents.map(memberName)].join(" ")})),query).map(r=>r.s);
+  const results=OfficeModel.search(sessions.map(s=>({s,label:[s.project,providerName(s.provider),sessionTitle(s),...s.rows.map(memberName)].join(" ")})),query).map(r=>r.s);
   function branch(label,cls,id,onClick,chosen,subset){
     const row=element("div",null,"branch "+cls);
     const closed=folded.has(id)&&!query;
@@ -369,12 +387,11 @@ function renderTree(){
     toggle.setAttribute("aria-expanded",!closed);
     toggle.setAttribute("aria-label",label+" grubunu "+(closed?"aç":"kapat"));
     toggle.dataset.ref="fold"+id;toggle.disabled=!!query;
-    const b=button(label,"group",onClick,chosen);b.dataset.ref="group"+id;
+    const b=button(label,"group",()=>{folded.delete(id);onClick()},chosen);b.dataset.ref="group"+id;
     if(cls==="folder")b.prepend(glyph("folder"));
     const count=online?subset.filter(s=>s.working).length:0;
-    const note=element("small",subset.length.toString());
-    note.setAttribute("aria-label",subset.length+" oturum");
-    b.append(note);b.title=label+" · "+subset.length+" oturum"+(count?" · "+count+" etkin":"");
+    const note=element("small",subset.length+" oturum");
+    b.append(note);b.title=label+" · "+(cls==="folder"?"Tüm sağlayıcıları göster":"Tüm oturumları göster")+(count?" · "+count+" etkin":"");
     row.append(toggle,b);tree.append(row);return !closed;
   }
   const projects=[...new Map(results.map(s=>[s.projectId,s.project])).entries()];
@@ -391,13 +408,13 @@ function renderTree(){
         const b=button(name,"chat",()=>selectSession(s),current);
         b.dataset.tone=s.working&&online?"live":"done";
         const stamp=online&&s.count?s.count+" ajan":time(s.last).slice(0,5);
-        b.append(element("small",stamp));b.title=name+" · "+s.agents.length+" ajan · "+recentTime(s.last);
+        b.append(element("small",stamp));b.title=name+" · Bu oturumun ekibini göster · "+recentTime(s.last);
         add(b,s.identity);
-        for(const a of s.agents){
+        for(const a of s.rows){
           if(!current&&!active(a))continue;
-          const pick=()=>{selectSession(s,a);if(!active(a))showWorkers(a)};
-          const agent=button(memberName(a),"worker",pick,selected===key(a));
-          agent.prepend(glyph("bot"));
+          const agent=button(memberName(a),"worker",()=>inspectAgent(s,a),current&&selected===key(a));
+          agent.prepend(glyph(a.primary?"crown":"bot"));
+          agent.title=memberName(a)+(active(a)?" · Masaya odaklan":" · Geçmişi göster");
           agent.dataset.tone=tone(a);agent.append(element("small",status(a)));add(agent,key(a));
         }
       }
@@ -419,10 +436,25 @@ function renderTree(){
     const legend=element("span",label);legend.dataset.tone=tone;$("coverage").append(legend);
   }
 }
-function renderRecent(){
+function renderRecent(groups){
   const list=$("recentList"),focused=document.activeElement.dataset.ref;
+  const label=view.session?"Oturumdaki ajanlar":view.provider?providerName(view.provider)+" oturumları":
+    view.project?"Proje oturumları":"Son oturumlar";
+  $("recent").querySelector("h2").textContent=label;
+  $("recent").setAttribute("aria-label",label);
   list.replaceChildren();
-  for(const s of sessions.slice(0,6)){
+  const recent=view.project||view.provider||view.session?groups:groups.slice(0,6);
+  for(const s of recent){
+    if(view.session){
+      for(const a of s.rows){
+        const row=button(memberName(a),"recent",()=>inspectAgent(s,a),selected===key(a));
+        row.dataset.ref="recent"+key(a);row.dataset.tone=tone(a);
+        row.append(element("small",status(a)+" · "+recentTime(a.last||a.at)));
+        list.append(row);
+        if(focused===row.dataset.ref)row.focus({preventScroll:true});
+      }
+      continue;
+    }
     const b=button(sessionTitle(s),"recent",()=>selectSession(s),view.session===s.identity);
     b.dataset.ref="recent"+s.identity;
     b.dataset.tone=s.working&&online?"live":"done";
@@ -451,9 +483,9 @@ function fitFloor(){
   names.replaceChildren();
   team.forEach((a,i)=>{
     const [x,y]=floor.positions[i];
-    const b=button(memberName(a),"tag",()=>choose(a),key(a)===selected);
+    const b=button(deskName(a),"tag",()=>choose(a),key(a)===selected);
     b.dataset.tone=tone(a);b.dataset.key=key(a);
-    b.title=[memberName(a),provider(a),status(a)].join(" · ");
+    b.title=[deskName(a),a.primary?"":provider(a),status(a),a.projectName,groupOf(a)?.name].filter(Boolean).join(" · ");
     b.setAttribute("aria-label",b.title);
     b.style.width=Math.min(86,166*floor.scale/floor.width*100)+"%";
     b.style.left=(x+floor.padding)/floor.width*100+"%";b.style.top=(y+42*floor.scale)/floor.height*100+"%";
@@ -533,36 +565,45 @@ function render(){
   const hub=!!data.hub,native=!!data.native,live=data.native;
   const all=dataRows();
   sessions=OfficeModel.sessions(all);
-  const groups=sessions.filter(s=>(!view.project||s.projectId===view.project)&&(!view.provider||s.provider===view.provider)&&(!view.session||s.identity===view.session));
+  const {groups,team:working,leads,helpers}=OfficeModel.scope(sessions,view,online);
   const subset=groups.flatMap(s=>s.rows);
-  members=OfficeModel.teamFor(groups,online);
-  if(!members.some(a=>key(a)===selected)){
-    const first=members.find(active)||members[0];selected=first?key(first):null;
-  }
+  members=working;
+  if(!members.some(a=>key(a)===selected))selected=members.length?key(members[0]):null;
   const group=groups[0];
+  const source=view.provider?providerName(view.provider):"";
   const headline=view.session?(group?sessionTitle(group):"Oturum sona erdi"):
-    [view.project?(group?.project||"Kayıt süresi doldu"):"",view.provider?providerName(view.provider):""].filter(Boolean).join(" · ")||(hub?"Tüm projeler":"Çalışma odası");
+    source?"Tüm "+source+" oturumları":view.project?group?.project||"Kayıt süresi doldu":hub?"Tüm projeler":"Çalışma odası";
   $("headingMain").textContent=headline;$("headingMain").title=headline;
   $("reset").hidden=!view.project&&!view.session&&!view.provider;
+  $("reset").title=view.session&&source?source+" oturumlarına dön":source&&view.project?"Proje görünümüne dön":hub?"Tüm projelere dön":"Tüm oturumlara dön";
+  $("reset").setAttribute("aria-label",$("reset").title);
   $("window").textContent=hub?"Son 24 saat":"Bu proje";
   document.title="AgentBase • "+(hub?"Canlı ofis":"Çalışma odası");
-  $("breadcrumb").hidden=!view.session||!group||!hub;
-  $("breadcrumb").textContent=group?[group.project,providerName(group.provider)].filter(Boolean).join("  /  "):"";
-  const primary=group?.rows.find(r=>r.primary);
-  const sessionInfo=view.session?(primary?"Oturum · "+status(primary):""):(groups.filter(s=>s.working).length+" etkin oturum");
-  $("stats").textContent=!online?"Bağlantı yok · Son kayıtlar":native&&!live.ready?"Oturum verisi alınamadı":
-    [sessionInfo,members.length+" çalışan ajan",live?.truncated?"İlk 200 kayıt":""].filter(Boolean).join("  ·  ");
+  $("breadcrumb").hidden=!source||!group;
+  $("breadcrumb").textContent=[group?.project,view.session?source:"",view.session?"Tek oturum":groups.length+" oturum"].filter(Boolean).join("  /  ");
+  const primary=groups.length===1&&(view.session||view.provider)?group.primary:null;
+  const sessionInfo=view.session?(primary&&!active(primary)?"Ana ajan · "+status(primary):""):(groups.filter(s=>s.working).length+" etkin oturum");
+  const stats=$("stats");
+  if(!online||native&&!live.ready)stats.textContent=!online?"Bağlantı yok · Son kayıtlar":"Oturum verisi alınamadı";
+  else{
+    stats.replaceChildren(element("strong",members.length+" çalışan ajan"));
+    if((hub||native)&&members.length)stats.append(element("span",leads+" ana · "+helpers+" alt"));
+    if(sessionInfo)stats.append(element("span",sessionInfo,"session-count"));
+    if(live?.truncated)stats.append(element("span","İlk 200 kayıt"));
+  }
   palette=OfficeModel.palette(members,palette,colors.length);
-  renderTree();renderRecent();renderRoles();fitFloor();
+  renderTree();renderRecent(groups);renderRoles();fitFloor();
   const a=members.find(r=>key(r)===selected);
   $("spotlight").textContent=a?[memberName(a),provider(a),a.projectName].filter(Boolean).join(" · "):"";
   const portrait=$("portrait"),ctx=portrait.getContext("2d");
   portrait.hidden=!a;$("vacant").hidden=!!a;
   if(a){ctx.clearRect(0,0,44,44);bot(ctx,22,22,agentColor(a),3)}
-  const workerCount=groups.reduce((n,s)=>n+s.agents.length,0);
-  const msg=!online?"Bağlantı kesildi":workerCount?"Çalışan ajan yok":"Masalar boş";
+  const workerCount=subset.length;
+  const msg=!online?"Bağlantı kesildi":primary?"Ana ajan · "+status(primary):workerCount?"Çalışan ajan yok":"Masalar boş";
   const details=!online?"Son kayıtlar korunuyor. Bağlantı yeniden deneniyor.":
     view.session&&!group?"Bu oturum son 24 saatlik görünümden çıktı.":
+    primary?.stale?"Ana ajandan beş dakikadır sinyal alınmadı.":
+    primary?.state==="done"||primary?.state==="idle"?"Ana ajan yeni bir tur başladığında masasına döner.":
     view.session&&!workerCount?"Bu oturumda alt ajan kaydı yok.":
     workerCount?"Önceki ajanların durumlarını geçmişten inceleyebilirsin.":"Ajanlar çalışmaya başladığında burada görünür.";
   $("focus").textContent=a?memberName(a):msg;
@@ -585,7 +626,7 @@ function render(){
   const log=$("log");log.replaceChildren();
   const tasks=tab==="tasks";
   const workers=tab==="workers";
-  const rows=workers?groups.flatMap(s=>s.agents).sort((a,b)=>(b.last||b.at)-(a.last||a.at)):
+  const rows=workers?[...subset].sort((a,b)=>(b.last||b.at)-(a.last||a.at)):
     tab==="edits"?edits:hub?[...subset].sort((a,b)=>b.last-a.last).slice(0,20):tasks?data.claims:native?live?.events||[]:data.events.filter(matches);
   $("note").textContent=workers?"Seçili kapsam · "+rows.length+" ajan":data.combined&&tab==="edits"?"Bu oturum · Bildirilen dosyalar":hub?"Son 20 kayıt":tasks?"Proje planı · oturum sinyali içermez":tab==="edits"?"Dosya adı · içerik kaydedilmez":native?"Bu oturum · Son turlar":"Son bildirimler";
   if(!rows.length)log.append(element("p",workers?"Bu görünümde henüz ajan kaydı yok.":tasks?"Kayıtlı görev yok.":tab==="edits"?"Dosya bildirimi yok. Ajanlar --file ile üzerinde çalıştıkları dosyayı bildirebilir.":"Henüz bildirim yok.","empty"));
@@ -603,7 +644,7 @@ function render(){
       log.append(line);continue;
     }
     if(row.source==="native"){
-      line.append(element("span",time(row.at),"when"),element("b",row.primary?"Oturum":title(row)),element("span",nativeStatus[row.state]),
+      line.append(element("span",time(row.at),"when"),element("b",row.primary?"Ana ajan":title(row)),element("span",nativeStatus[row.state]),
         element("span",row.primary?"Ana oturum":"Alt ajan"));
       log.append(line);continue;
     }

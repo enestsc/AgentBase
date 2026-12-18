@@ -80,25 +80,49 @@ test("the same session name in two projects or providers never merges workers",(
   assert.equal(groups.length,3);
   assert.deepEqual(groups[0].rows,[root,child]);
   assert.equal(groups[0].working,true);
-  assert.equal(groups[0].count,0);
-  assert.deepEqual(groups[0].agents,[child]);
+  assert.equal(groups[0].count,1);
+  assert.equal(groups[0].primary,root);
   assert.equal(groups[0].name,"Arayüz");
 });
-test("sessions, quiet workers and offline snapshots never occupy desks",()=>{
+test("a live primary occupies one desk under its role, never the conversation title",()=>{
   const {sessions,teamFor,agentLabel}=require("../src/agentbase/assets/office-model.js");
   for(const provider of ["codex","claude"]){
     const root={provider,primary:true,id:"chat",group:"chat",sessionName:"Private chat",role:"Orchestrator",state:"working"};
     const worker={...root,primary:false,id:"child",role:"design"};
     const [s]=sessions([root,worker,{...worker,id:"ended",state:"done"},{...worker,id:"quiet",stale:true}]);
-    assert.equal(s.count,1);
-    assert.deepEqual(teamFor([s],true),[worker]);
+    assert.equal(s.count,2);
+    assert.deepEqual(teamFor([s],true),[root,worker]);
     assert.deepEqual(teamFor([s],false),[]);
     assert.deepEqual(teamFor(sessions([{...root,stale:true}]),true),[]);
-    assert.deepEqual(teamFor(sessions([root]),true),[]);
+    assert.deepEqual(teamFor(sessions([root]),true),[root]);
+    assert.equal(agentLabel(root,s),"Ana ajan");
+    for(const state of ["idle","unknown","done","stopped"]){
+      const quiet={...root,state};
+      assert.deepEqual(teamFor(sessions([quiet]),true),[]);
+      assert.deepEqual(teamFor(sessions([quiet,worker]),true),[worker]);
+    }
     assert.equal(agentLabel(worker,s),"design");
     assert.deepEqual(teamFor(sessions([worker]),true),[worker]);
     assert.deepEqual(teamFor(sessions([{...worker,state:"done"}]),true),[]);
   }
+});
+test("provider shows all matching conversations, picking a session isolates its own team",()=>{
+  const {sessions,scope}=require("../src/agentbase/assets/office-model.js");
+  const root={projectId:"A",provider:"codex",primary:true,id:"r1",group:"one",state:"working"};
+  const child={...root,id:"w1",primary:false};
+  const second={...root,id:"r2",group:"two"};
+  const all=sessions([root,child,second,{...root,projectId:"B"},{...root,provider:"claude"}]);
+  const provider={project:"A",provider:"codex"};
+  const group=scope(all,provider,true);
+  assert.equal(group.groups.length,2);
+  assert.equal(group.leads,2);
+  assert.equal(group.helpers,1);
+  assert.deepEqual(group.team,[root,child,second]);
+  const single={...provider,session:group.groups[1].identity};
+  assert.deepEqual(scope(all,single,true).team,[second]);
+  assert.deepEqual(scope(all,single,false).team,[]);
+  assert.deepEqual(scope(sessions([root]),single,true).team,[]);
+  assert.equal(scope(all,{},true).team.length,5);
 });
 test("manual and hook workers can occupy desks without a provider primary",()=>{
   const {sessions,teamFor}=require("../src/agentbase/assets/office-model.js");
