@@ -66,6 +66,31 @@
       "agentbase-security-test-engineer.toml": "85a859fbc1b9d3343bf6fac64dd4025da13a3f769d5ce6ce6d8ddc230d07094c",
       "agentbase-security-verifier.toml": "9895010131f5be89e0644ab2d55c0a6953ba93eaa49e4b0793693cdecacd6e79",
       "agentbase-task-planner.toml": "f9f5276a5fafa66650d3ddba12b3a84face1f70069397d95fab85b06173409e1"
+    },
+    "autoSkills": {
+      "animate": "119882e4f5ba0beb0b0764cc063d8c0280b0476e00d754236559619044fdb9fb",
+      "animation-performance": "5be2f293630d99990cfe8ea9be8cab14640a293d3795c5cbe50dffe80604e74c",
+      "brainstorming": "d3d8b64e00d0a2a29e2aec789de4fc84c3073a97f406b63706c34d24f554d9e0",
+      "diagnosing-superpowers": "7ed32fd4ed34f261c78a291c47bb99ef48869ab6ed56e1f40f06710262785f93",
+      "dispatching-parallel-agents": "1891209dc34e77b19709b370380d60033faef974a430bb2a90adbdfcc5365fba",
+      "emil-design-eng": "b914a279c28c3c8eef6c65d74961c3b7acface05f375e3fc1d0143c060585062",
+      "executing-plans": "0c1d6e1e56ba1d811ceac1eb0701119cf2346678c8048fd2b9ffd0082e69b929",
+      "finishing-a-development-branch": "a76df176c1f130ec9348cbc0b2e7f4d710e6f1a915985cc1f91924dd64f34a43",
+      "fix-layout-shift": "18e3900916079074569154664b522689b30e832669d1cbb8ad8a1cfff30906ce",
+      "hallmark": "607139cabb9d7b2f106d0e572613bf8c58018d99e6ea71a01474d65db83170ad",
+      "interrupt-ui": "b15ee919e113e93a71239bbb0a51dbfb2a36526415e035e91e43aeeb7b0f5582",
+      "karpathy-guidelines": "82d7b6b67cf8844ed37ec01506371395f99671d0ac1724cf5b59bc99b82fbec8",
+      "receiving-code-review": "6edcba4aafc5efa8317706612336cc5ce4e79625f01b2ccf7295dd199160e838",
+      "requesting-code-review": "eab7f5b130e94bc2da3e62bd65a8f4222ef228accbe14daac1d78c4c7ecb6298",
+      "review-animations": "91ad39e9ecd97fda137db1a6061e703fcd1d7aee39c1d00352252d0e3b365cff",
+      "subagent-driven-development": "1f82ef4b321659279f41b0e24550fc4f5e69ce757fa52fb35be1f289d36f5112",
+      "systematic-debugging": "fcc16b8e05015ff378200e113c8e52d57d45a76d61a569f8dc3edd29ec4931e9",
+      "test-driven-development": "55050edebfd6f1c0e0bc2046fa00d1b012593c43c0a7e08402cd66b813494285",
+      "using-git-worktrees": "9baf686fb59395d16ef3623d83221239aee73467053d9c13587510d34d960207",
+      "using-superpowers": "c4039f8c8bd9eb936aa7a5ade9ed68f8bad7c57c5ed7b6d25b103b6ee2eb3588",
+      "verification-before-completion": "0fcdfbb1d891ab51d74e7b559fbd654e396d3cd1063440cdf5055464d0ef779f",
+      "writing-plans": "6fdfead9eac3857dbf142d48d557a8145cbbe92aa9ab7ed2a6b3e22b6e43f838",
+      "writing-skills": "0beec43a3cc1b53d3fcaa5a70e3b32f4f49726a3ded751aa77ce75ed7adc984a"
     }
   },
   "claude": {
@@ -135,6 +160,31 @@
       "agentbase-security-test-engineer.md": "80c52b96cbc1eca2c622ceccd1bc6f0d94cd3e73c24930eb09bc82eb8eea90de",
       "agentbase-security-verifier.md": "757130914393c6bf429706e4531ba219f314b452c7a26b1a84837b90fd9d4d8b",
       "agentbase-task-planner.md": "02c36435707105b9f1ee44654400c884177fe6f6f09ed05335751c2c20cd1abe"
+    },
+    "autoSkills": {
+      "animate": "b83f067ebf975789b8b3e5053f9c73de1c8fbb67544aae7f8db40294218d2e3d",
+      "animation-performance": "89902429bdf471e1aebb5c1089e26515d23319be6b7c8be6ccb14d132505245c",
+      "brainstorming": "0fc8c3f499ea27ebaf2b329ea9d1b15bc031eb57539c34c94f87668cbe60c312",
+      "diagnosing-superpowers": "f89e3281cd96d622b060df1b7b9f1a7ac2181fcb01fe807b9966753db1f3f269",
+      "dispatching-parallel-agents": "752a72f9e057f063803f5ec79abd25721181a53647ba76bd974c8422b134eb37",
+      "emil-design-eng": "b80e2c1f613e32296c95bde3c670567f738ad2ec268becc29dbead969e63458d",
+      "executing-plans": "4a4f3398d1cbfe0122f2fb8d2774019c081ffd46cf6d46c0b138697d9df3f756",
+      "finishing-a-development-branch": "75f01fc87a753445e95b7d4cbb4c1153895d9dd4661664f2a91bad41fb20c22c",
+      "fix-layout-shift": "a6ea1d0654a161dcd56eb487a20894d2ff0c00535ddc5228cd1fdcff614db734",
+      "hallmark": "bc4ed0caa005e36d9e763d6981f24e73d87ca7ba106718dc715ab49dd84caa9f",
+      "interrupt-ui": "9c10fe6eff22e9bed05b01c0fe45ad94844b98d534b9e597af5566ceb2dc0c41",
+      "karpathy-guidelines": "b1de0147fc59a077b56f73ddd82895d7a9ad6308f9235e3ac2971fe941aa05da",
+      "receiving-code-review": "5e2048c905b8051459640c312d5af9f76e7e45886aaf9ffbfebfe9387b49f7ab",
+      "requesting-code-review": "3b0e191d8cffa5ce2bf09fc21045c8959731c9fa1355e0e874d6146ed443d37c",
+      "review-animations": "7a062997250ca5837fb3167c27140b1a04074d39ef251d288ad3cead7bdd8796",
+      "subagent-driven-development": "62e77129e75ce5f73753c8d25e95345e33648352e35e4ae04dc2a38ecc0963f2",
+      "systematic-debugging": "eae4d1662c703ddafec1c55b619f45d13fd1e2e01c3b3cfb4249874248430594",
+      "test-driven-development": "372cd5e7ca0e9d1104e3b1aead6800e43a6a4eab67de86e3bdcd257540a13ded",
+      "using-git-worktrees": "4fee15d7b0450635518cdc1db8c540ebe517839a7221d916ba797826681ba8c9",
+      "using-superpowers": "c0bcc81377e8275b99a56e918e4b770a8f358ac5fe7d6b71c00dc579150a89a5",
+      "verification-before-completion": "db95d3f5b9dc8531c1ba3f3ba0db3da51724db68b542b3e6ff9301a56834d711",
+      "writing-plans": "7a540b132f991be9a17896e062611781aa2f3cdce9f094f7291650870c1097d5",
+      "writing-skills": "e29eac185e0cc5671856d8c90f5be4c97e7fd2cf6cbc895550f374041ad732c4"
     }
   }
 }

@@ -16,6 +16,11 @@ Desk count is independent of runtime concurrency. Omit `--session-names` to
 keep display names private. The loopback server has no login.
 See the [office guide](docs/office.md) for single-project, thread and hook options.
 
+Open **Beceriler** for per-agent skill events, reported usage, local change
+review, design checks and pinned GitHub revisions. An observed file read is
+distinct from a skill invocation. Missing costs remain unknown. See
+[measurement limits](docs/office.md#skills-and-usage) and the [Turkish guide](docs/insights.tr.md).
+
 ## Central updates
 
 The optional Windows launcher adds **Güncellemeler → Tümünü güncelle** for
@@ -38,6 +43,9 @@ compatibility checks for every enrolled project before activation.
 
 The package ships 21 native skills and 19 specialist roles. The optional
 [user setup](docs/user-setup.md) adds 23 upstream skills without installing hooks.
+On a verified full installation, preview `agentbase library --automatic --dry-run`
+and enable with `agentbase library --automatic`. Restore named invocation with
+`agentbase library --manual`. See `agentbase recommend --goal "security review" --provider codex`.
 
 | Original project | Integration |
 |---|---|

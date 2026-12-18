@@ -3,6 +3,35 @@
 import json
 
 from .catalog import asset, role_prompt, roles, skills
+from .fs import AgentBaseError
+
+POLICY_FILES = {"codex": "agents/openai.yaml", "claude": "SKILL.md"}
+
+
+def selection_policy(provider: str, body: str, enabled: bool) -> str:
+    """Change one known discovery flag. Preserve prompts, licenses and line endings."""
+    if type(enabled) is not bool or provider not in POLICY_FILES:
+        raise AgentBaseError("Invalid skill policy.")
+    lines = body.splitlines(keepends=True)
+    end = len(lines)
+    if provider == "claude":
+        if not lines or lines[0].rstrip("\r\n") != "---":
+            raise AgentBaseError("Missing skill frontmatter.")
+        end = next((i for i, text in enumerate(lines[1:], 1) if text.rstrip("\r\n") == "---"), 0)
+        key = "disable-model-invocation: "
+        value = "false" if enabled else "true"
+    else:
+        key = "  allow_implicit_invocation: "
+        value = "true" if enabled else "false"
+    indices = [i for i, line in enumerate(lines[:end]) if line.startswith(key)]
+    if len(indices) != 1:
+        raise AgentBaseError("Ambiguous skill policy.")
+    index = indices[0]
+    old = lines[index].rstrip("\r\n")
+    if old not in (key + "true", key + "false"):
+        raise AgentBaseError("Invalid skill policy.")
+    lines[index] = key + value + lines[index][len(old):]
+    return "".join(lines)
 
 
 def render(providers: list[str], *, model_policy: str = "role") -> dict[str, str]:

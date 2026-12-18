@@ -6,9 +6,9 @@ import secrets
 import threading
 import time
 
-from . import releases
+from . import releases, security, skill_updates
 from .projects import identity, inventory
-from .updates import ERRORS
+from .updates import ERRORS, _check_root
 
 
 class UpdateActions:
@@ -19,6 +19,50 @@ class UpdateActions:
         self.lock = threading.Lock()
         self.tickets = {}
         self.project_tickets = {}
+        self.library_tickets = {}
+
+    def _library(self, action, key):
+        # All paths come from the local registry. A skill-mode ticket can never
+        # authorize a project review, an upgrade, or the opposite mode.
+        self.center._check_runtime()
+        signature = self.center.signature()
+        if action in ("library", "sources") and key == action:
+            self.library_tickets.clear()
+
+            def issue(operation, root=None):
+                token = secrets.token_urlsafe(32)
+                self.library_tickets[token] = (operation, root, identity(root) if root else "",
+                                                signature, time.monotonic() + 300)
+                return token
+
+            result = skill_updates.inventory(self.center.home, online=action == "sources")
+            roots = self.center.projects()
+            projects = []
+            for root in roots:
+                try:
+                    _check_root(root)
+                    if sum(p.name.casefold() == root.name.casefold() for p in roots) == 1:
+                        projects.append({"name": root.name, "ticket": issue("review", root)})
+                except ERRORS:
+                    continue
+            if result["auto"] in ("active", "manual", "mixed"):
+                mode = "manual" if result["auto"] == "active" else "automatic"
+                result.update(ticket=issue(mode), mode=mode)
+            return 200, result | {"projects": projects}
+        ticket = self.library_tickets.pop(key, None)
+        if not ticket or ticket[0] != action:
+            return 403, {"error": "expired"}
+        _, root, fingerprint, previous, until = ticket
+        if time.monotonic() > until or signature != previous:
+            return 409, {"error": "expired"}
+        if action == "review":
+            if root not in self.center.projects() or identity(root) != fingerprint:
+                return 409, {"error": "expired"}
+            summary = security.overview(root)
+            return 200, {k: summary[k] for k in ("state", "changed", "controls")}
+        result = self.center.skill_mode(action == "automatic", signature=signature)
+        self.library_tickets.clear()
+        return (200, result) if result["ok"] else (409, {"error": "expired"})
 
     def _projects(self, action, key):
         sig = self.center.signature()
@@ -58,6 +102,8 @@ class UpdateActions:
         if not self.lock.acquire(blocking=False):
             return 409, {"error": "busy"}
         try:
+            if action in ("library", "sources", "automatic", "manual", "review"):
+                return self._library(action, key)
             if action in ("projects", "enroll", "share"):
                 return self._projects(action, key)
             if action == "preview" and key == "preview":

@@ -23,6 +23,8 @@ PACKAGE = "src/agentbase/"
 ALLOWED = re.compile(r"[a-z_]+\.py|assets/(?:[a-z0-9-]+\.(?:html|css|js|md|json)|skills/agentbase-[a-z0-9-]+/SKILL\.md)")
 REQUIRED = {"__init__.py", "__main__.py", "updates.py", "releases.py", "cli.py", "office.py",
             "routing.py", "compatibility.py", "assets/global-workflow.md",
+            "review.py", "design.py", "recommend.py", "skill_updates.py", "observations.py", "office_metrics.py",
+            "assets/office-insights.js", "assets/office-design.js",
             "office_peer.py", "office_updates.py", "assets/office-updates.js", "assets/office-model.js",
             "assets/office.html", "assets/office.js", "assets/office.css", "assets/skill-lock.json"}
 
@@ -148,7 +150,8 @@ from agentbase.office import OfficeHub, asset, server
 from agentbase.office_updates import UpdateActions
 from agentbase.office_peer import same_user
 parser()
-for name in ("office.html", "office.css", "office.js", "office-model.js", "office-updates.js"):
+for name in ("office.html", "office.css", "office.js", "office-model.js", "office-updates.js",
+             "office-insights.js", "office-design.js"):
     if not asset(name):
         raise RuntimeError("Missing office asset")
 center = UpdateCenter(Path.home())

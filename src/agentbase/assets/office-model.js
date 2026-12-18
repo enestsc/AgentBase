@@ -159,6 +159,18 @@ const OfficeModel = (() => {
     const start=Math.floor(index/limit)*limit;
     return {start,limit,rows:rows.slice(start,start+limit)};
   }
-  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,inScope,scope,roster,agentLabel,mainDesk,fit,raster};
+  function usage(rows){
+    const unique=new Map(rows.map(r=>[key(r),r]));
+    let total=0,cost=0,known=0,priced=0,incomplete=false;
+    for(const a of unique.values()){
+      const u=a.usage;
+      if(!u||!Number.isSafeInteger(u.totalTokens)||u.totalTokens<0)continue;
+      known++;total+=u.totalTokens;incomplete||=!!u.partial;
+      if(Number.isFinite(u.costUsd)&&u.costUsd>=0){priced++;cost+=u.costUsd}
+    }
+    return {count:unique.size,known,priced,total:known?total:null,cost:priced?cost:null,
+      partial:incomplete||known<unique.size,costPartial:incomplete||priced<unique.size};
+  }
+  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,inScope,scope,roster,agentLabel,mainDesk,fit,raster,usage};
 })();
 if(typeof module!=="undefined")module.exports=OfficeModel;

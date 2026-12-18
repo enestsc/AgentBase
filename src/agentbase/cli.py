@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__, local, memory, office, orchestrator, security, tasks
 from .brief import task_brief
-from .catalog import role_prompt, roles, skills
+from .catalog import asset, role_prompt, roles, skills
 from .config import DEFAULT, MODEL_POLICIES, limits, load_config, validate_config
 from .context import retrieve
 from .explain import project_report, report_changes
@@ -24,6 +24,19 @@ def parser() -> argparse.ArgumentParser:
     app.add_argument("--project", type=Path, default=Path.cwd(), help="Existing project root (default: current directory)")
     commands = app.add_subparsers(dest="command", required=True)
     commands.add_parser("runtime", help="Report the running CLI and the active global revision")
+    library = commands.add_parser("library", help="Inspect verified optional skill policies and source revisions")
+    operation = library.add_mutually_exclusive_group()
+    operation.add_argument("--online", action="store_true", help="Check known GitHub sources for updates")
+    operation.add_argument("--automatic", action="store_true")
+    operation.add_argument("--manual", action="store_true")
+    library.add_argument("--dry-run", action="store_true")
+    suggest = commands.add_parser("recommend", help="Preview task-specific installed skills and specialists locally")
+    suggest.add_argument("--goal", required=True)
+    suggest.add_argument("--provider", choices=("codex", "claude"), default="codex")
+    design = commands.add_parser("design", help="Export the offline browser audit or validate saved viewport results")
+    design_action = design.add_mutually_exclusive_group(required=True)
+    design_action.add_argument("--script", action="store_true")
+    design_action.add_argument("--file", type=Path, action="append")
     routing = commands.add_parser("routing", help="Manage user-level Codex and Claude guidance")
     switch = routing.add_mutually_exclusive_group(required=True)
     switch.add_argument("--enable", action="store_true")
@@ -165,6 +178,21 @@ def doctor(root: Path) -> dict:
 
 def run(args: argparse.Namespace) -> dict | str:
     root = args.project.resolve()
+    if args.command == "recommend":
+        from .recommend import recommend
+        return recommend(root, Path.home().resolve(), args.goal, args.provider)
+    if args.command == "design":
+        from .design import validate
+        return ("(" + asset("office-design.js") + ")()") if args.script else validate(args.file)
+    if args.command == "library":
+        from .skill_updates import inventory
+        from .updates import UpdateCenter
+        center = UpdateCenter(Path.home())
+        if args.automatic or args.manual:
+            if not center.enabled:
+                raise AgentBaseError("Enable the managed installation first.")
+            return center.skill_mode(args.automatic, dry_run=args.dry_run)
+        return inventory(center.home, args.online)
     if args.command == "office":
         return office.run(args, root)
     if args.command in ("upgrade", "projects", "runtime", "routing"):

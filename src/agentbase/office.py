@@ -11,6 +11,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import observations
 from .catalog import asset, roles
 from .context import EXCLUDED_DIRS, TEXT_SUFFIXES, sensitive
 from .fs import AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json, relative
@@ -23,6 +24,8 @@ PROVIDERS = ("codex", "claude")
 STATES = ("working", "review", "blocked", "done", "idle", "stopped")
 HOOKS = {"SubagentStart": "working", "SubagentStop": "stopped"}
 ROUTES = {"/": ("office.html", "text/html"), "/office.css": ("office.css", "text/css"),
+          "/office-insights.js": ("office-insights.js", "text/javascript"),
+          "/office-design.js": ("office-design.js", "text/javascript"),
           "/office-updates.js": ("office-updates.js", "text/javascript"),
           "/office-model.js": ("office-model.js", "text/javascript"),
           "/office.js": ("office.js", "text/javascript")}
@@ -35,6 +38,9 @@ def register_parser(commands):
     office.add_argument("--all-projects", action="store_true", help="Show recent local Codex and Claude Code projects for this user")
     office.add_argument("--session-names", action="store_true", help="Include local display names in the all-projects dashboard")
     sub = office.add_subparsers(dest="action")
+    skill = sub.add_parser("skill", help="Report catalog skills actually used in the current host thread")
+    skill.add_argument("--provider", choices=("codex",), default="codex")
+    skill.add_argument("names", nargs="+")
     for mode in ("signal", "hook", "hooks"):
         child = sub.add_parser(mode, help={"signal": "Record a short manual status", "hook": "Receive one native event via stdin",
                                            "hooks": "Print optional provider settings for review"}[mode])
@@ -225,7 +231,8 @@ def snapshot(root: Path, observer: CodexTree | OfficeHub | None = None) -> dict:
     now = int(time.time())
     catalog = [{k: role[k] for k in ("id", "title", "access", "skills")} for role in roles()]
     if isinstance(observer, OfficeHub):
-        return observer.snapshot() | {"at": now, "roles": catalog}
+        snapshot_data = observer.snapshot()
+        return snapshot_data | {"at": now, "roles": catalog, "agents": observations.merge(snapshot_data["agents"], now)}
     events, sessions = read_log(root)
     native = observer.snapshot() if observer else None
     if native is not None:
@@ -246,7 +253,7 @@ def snapshot(root: Path, observer: CodexTree | OfficeHub | None = None) -> dict:
     state = {"project": root.name, "at": now, "agents": current, "events": events[-20:][::-1], "claims": claims,
              "roles": catalog, "edits": [item for item in reversed(events) if "file" in item][:20]}
     if native is not None:
-        state["native"] = native
+        state["native"] = native | {"agents": observations.merge(native["agents"], now)}
     return state
 
 
@@ -267,7 +274,9 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None,
 
         def do_POST(self):
             if updates is None or self.path not in ("/updates/preview", "/updates/apply", "/updates/undo",
-                                                    "/updates/projects", "/updates/enroll", "/updates/share"):
+                                                    "/updates/projects", "/updates/enroll", "/updates/share",
+                                                    "/updates/library", "/updates/sources", "/updates/review",
+                                                    "/updates/automatic", "/updates/manual"):
                 return self.send_error(404)
             port = self.server.server_port
             keys = self.headers.get_all("X-AgentBase", [])
@@ -321,6 +330,8 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None,
 
 
 def run(args: argparse.Namespace, root: Path) -> dict:
+    if args.action == "skill":
+        return observations.report(args.provider, args.names, int(time.time()))
     if args.action == "hooks":
         command = f"agentbase office hook --provider {args.provider}"
         hooks = {name: [{"hooks": [{"type": "command", "command": command}]}] for name in HOOKS}

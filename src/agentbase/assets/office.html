@@ -7,6 +7,8 @@
 <script src="/office-model.js" defer></script>
 <script src="/office.js" defer></script>
 <script src="/office-updates.js" defer></script>
+<script src="/office-design.js" defer></script>
+<script src="/office-insights.js" defer></script>
 </head>
 <body>
 <header>
@@ -14,6 +16,7 @@
   <div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M16 1h4v5h9v4h4v15h-5v4H8v-4H3V10h4V6h9zM0 14h3v7H0zm33 0h3v7h-3z"/><path fill="#172039" d="M8 11h20v12H8z"/><path fill="#65f2ce" d="M12 14h3v6h-3zm9 0h3v6h-3z"/></svg>AgentBase</div>
   <span id="project"></span>
   <div class="network"><span id="connection" role="status">Bağlanıyor</span><time id="clock"></time></div>
+  <button id="showInsights" class="nav" title="Beceriler ve güvenlik" aria-label="Beceriler ve güvenlik" data-icon="shield"><span>Beceriler</span></button>
   <button id="showUpdates" hidden class="nav" title="Güncelleme merkezi" aria-label="Güncelleme merkezi" data-icon="download"><span>Güncellemeler</span></button>
   <button id="showLog" class="nav" title="Hareketler" aria-label="Hareketler" data-icon="activity"><span>Hareketler</span></button>
   <button id="showRoles" class="nav" title="Uzman kataloğu" aria-label="Uzman kataloğu" data-icon="people"><span>Uzmanlar</span></button>
@@ -55,6 +58,7 @@
         <button id="lead" class="link" hidden></button>
         <button id="session" class="link" hidden>Oturuma git</button>
         <button id="past" class="link" hidden>Geçmiş</button>
+        <button id="skillTrail" class="link" hidden aria-label="Ajanın becerileri ve tüketimi"></button>
       </div>
     </div>
   </div>
@@ -123,5 +127,26 @@
       </div>
     </div>
   </section>
+</dialog>
+<dialog id="insights" aria-labelledby="insightTitle">
+  <div class="line"><h2 id="insightTitle">Beceriler ve güvenlik</h2>
+    <form method="dialog"><button class="icon" aria-label="Ayrıntıları kapat" data-icon="close"></button></form>
+  </div>
+  <div class="manageNav" role="group" aria-label="Beceri görünümü">
+    <button id="liveView" aria-pressed="true">Canlı</button>
+    <button id="securityView" aria-pressed="false">Güvenlik</button>
+    <button id="designView" aria-pressed="false">Tasarım</button>
+    <button id="sourceView" aria-pressed="false">Kaynaklar</button>
+  </div>
+  <div id="insightBody" tabindex="0">
+    <section id="livePage"><div id="activeSkill"></div><div id="usageSummary"></div>
+      <div class="line"><h3>Ajanlar</h3><span id="meterCount"></span></div>
+      <div id="meterRows"></div>
+    </section>
+    <section id="securityPage" hidden></section>
+    <section id="designPage" hidden></section>
+    <section id="sourcePage" hidden></section>
+  </div>
+  <p id="insightNote" role="status"></p>
 </dialog>
 </body></html>

@@ -102,6 +102,35 @@ class NativeObserverTests(unittest.TestCase):
         result = self.read()
         self.assertEqual([item["state"] for item in result["events"]], ["working", "done"])
 
+    def test_skill_and_counter_outlive_newer_tool_but_never_leak_into_history_or_resumed_turn(self):
+        def append(second, kind, payload):
+            row = {"timestamp": f"2027-01-15T08:00:{second:02d}.100Z", "ordinal": second, "type": kind, "payload": payload}
+            with self.main.open("ab") as stream:
+                stream.write((json.dumps(row, separators=(",", ":")) + "\n").encode())
+
+        append(1, "response_item", {"type": "function_call", "name": "exec_command",
+                                    "arguments": json.dumps({"cmd": "cat ~/.agents/skills/agentbase-office/SKILL.md"})})
+        self.assertEqual(self.read()["agents"][0]["activity"], "terminal")
+        append(2, "token_usage_record", {"thread_id": MAIN, "thread_token_usage": {"total_tokens": 219}})
+        append(40, "response_item", {"type": "function_call", "name": "apply_patch", "arguments": "private-text"})
+        snapshot = self.read()
+        agent, = snapshot["agents"]
+        self.assertEqual(agent["activityAt"], STAMP+40)
+        self.assertEqual(agent["skills"], [{"name": "agentbase-office", "source": "read", "at": STAMP+1}])
+        self.assertEqual(agent["usage"], {"totalTokens": 219, "partial": False})
+        self.assertNotIn("private-", json.dumps(snapshot))
+        self.assertNotIn("skills", snapshot["events"][0])
+        with patch("agentbase.office_codex.time.time", return_value=STAMP+301):
+            agent, = self.read()["agents"]
+            self.assertFalse(agent["stale"])
+            self.assertNotIn("skills", agent)
+        append(41, "event_msg", {"type": "task_complete"})
+        self.assertNotIn("skills", self.read()["agents"][0])
+        append(42, "event_msg", {"type": "task_started"})
+        agent, = self.read()["agents"]
+        self.assertNotIn("skills", agent)
+        self.assertEqual(agent["usage"]["totalTokens"], 219)
+
     def test_tracking_through_large_append_split_completion_and_replacement(self):
         def lead():
             return self.read()["agents"][0]["state"]

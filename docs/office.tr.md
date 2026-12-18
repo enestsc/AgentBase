@@ -49,6 +49,11 @@ olarak görünür. Komutlar, araç girdileri, çıktılar ve sohbet içeriği il
 Önceki turun işlemi yeni tura taşınmaz. Claude için son geçerli olayda araç
 bilgisi yoksa yalnızca durum gösterilir.
 
+**Beceriler → Canlı** seçili ajanın son beş dakikadaki beceri çağrılarını,
+okuma isteklerini ve açık bildirimlerini ayırır. Yalnız bilinen katalog
+adları eşleştirilir. Tüketim tablosu seçili görünümle sınırlıdır.
+[Beceri sinyalleri, güvenlik incelemesi ve ölçümlerin sınırları](insights.tr.md).
+
 Dar ekranda paneli sol üstteki simgeyle aç. Daha fazla masa varsa oklarla ilerle.
 Sağ üstten gündüz ve gece temaları arasında geçiş yapabilir, animasyonu duraklatabilir
 ve tam ekrana geçebilirsin. Tema tercihi tarayıcıda saklanır. Tarayıcı tam ekrana

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from .fs import MAX_JSON_BYTES, AgentBaseError, digest, json_text
+from .review import overview
 
 STAGES = ("review", "regression", "verification")
 STATUSES = ("passed", "failed", "inconclusive")
@@ -20,6 +21,10 @@ def register_parser(commands) -> None:
     skills = actions.add_parser("skills", help="Verify user-wide skills and agents against the packaged SHA-256 lock")
     skills.add_argument("--provider", choices=("codex", "claude", "both"), default="both")
     skills.add_argument("--with-upstream", action="store_true", help="Also require the 23 pinned optional skills")
+    review = actions.add_parser("review", help="Map local working tree changes to defensive controls")
+    review.add_argument("--base", default="HEAD")
+    review.add_argument("--report", type=Path, help="Check independently recorded evidence for this exact scope")
+    review.add_argument("--template", action="store_true", help="Return a JSON evidence template for completion")
     check = actions.add_parser("check", help="Validate a control report without executing any checks")
     check.add_argument("--file", type=Path, required=True)
     check.add_argument("--revision", help="Require an exact revision ID from a trusted source")
@@ -118,6 +123,29 @@ def check_report(report: dict, *, revision: str | None = None, required: list[st
 
 
 def run(args: argparse.Namespace) -> dict:
+    if getattr(args, "security_command", None) == "review":
+        summary = overview(args.project.resolve(), args.base)
+        controls = summary["controls"]
+        if args.template:
+            if not controls or args.report:
+                raise AgentBaseError("Choose a changed scope and supply --template alone.")
+            return {"schema_version": 1, "revision": summary["revision"], "scope": "Working tree",
+                    "actors": {stage: "" for stage in STAGES},
+                    "controls": [{"id": row["id"], "requirement": row["allowed"] + " " + row["denied"],
+                                  **{stage: {"status": "inconclusive", "evidence": ""} for stage in STAGES}}
+                                 for row in controls]}
+        if args.report:
+            if not controls:
+                raise AgentBaseError("No reviewable changes for this evidence.")
+            report = _read_report(args.report)
+            proof = check_report(report, revision=summary["revision"],
+                                 required=[row["id"] for row in controls])
+            requirements = {row["id"]: row["allowed"] + " " + row["denied"] for row in controls}
+            if any(row["requirement"] != requirements.get(row["id"]) for row in report["controls"]):
+                proof["blockers"].append({"reason": "scope_mismatch"})
+                proof["ok"] = False
+            summary.update(evidence=proof, ok=proof["ok"])
+        return summary | {"checks_executed": False, "ok": summary.get("ok", summary["state"] != "unavailable")}
     if getattr(args, "security_command", None) == "skills":
         from .integrity import verify
         return verify(Path.home(), args.provider, args.with_upstream)

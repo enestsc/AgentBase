@@ -286,6 +286,7 @@ function element(tag,txt,cls){
   const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el;
 }
 const icons={
+  shield:"M12 2L21 6V12Q20 18 12 22Q4 18 3 12V6ZM8 12L11 15L16 9",
   download:"M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
   refresh:"M20 11A8 8 0 1 0 18 18M20 5V11H14",
   undo:"M8 4L3 9L8 14M3 9H14A6 6 0 0 1 14 21H10",
@@ -690,6 +691,7 @@ function render(){
   const trail=a&&hub?[overview?"":a.projectName,overview?"":provider(a),sessionTitle(groupOf(a))].filter(Boolean).join(" › "):"";
   $("assignment").textContent=a?(hub?trail+(a.task?" · "+a.task:""):summary(a)):details;
   $("assignment").title=$("assignment").textContent;
+  window.officeInsights?.update(a,groups);
   if(action){
     $("assignment").prepend(element("span",action,"compact-action"));
     $("assignment").title=action+" · "+$("assignment").title;
@@ -824,7 +826,7 @@ async function toggleFullscreen(){
 $("expand").onclick=toggleFullscreen;
 document.addEventListener("fullscreenchange",()=>expand(!!document.fullscreenElement));
 document.addEventListener("keydown",e=>{
-  if(e.key!=="Escape"||$("drawer").open||$("updates").open)return;
+  if(e.key!=="Escape"||$("drawer").open||$("updates").open||$("insights").open)return;
   if(mobile.matches&&!$("panel").inert)panel(false);
   else if(expanded&&!document.fullscreenElement)expand(false);
 });

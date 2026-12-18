@@ -39,6 +39,7 @@ def check_provider(root: Path, provider: str) -> None:
     # Use isolated imports so a missing wheel asset cannot be masked by a source checkout.
     subprocess.run([sys.executable, "-I", "-c", "from agentbase.catalog import asset; "
                     "assert 'agentbase-security-audit' in asset('global-workflow.md'); "
+                    "assert asset('office-insights.js') and asset('office-design.js'); "
                     "assert asset('office-model.js') and asset('office-updates.js') and all(asset('office.' + ext) for ext in ('html','css','js'))"],
                    cwd=root, check=True, timeout=10)
     if provider != "both":

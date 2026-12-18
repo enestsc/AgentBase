@@ -5,6 +5,9 @@
 ## [Unreleased]
 
 ### Added
+- Canlı ofiste ajan bazında beceri sinyalleri, sağlayıcının bildirdiği token ve maliyet değerleri.
+- İki sağlayıcı için 23 ek becerinin yedekli seçim ayarı, yerel görev önerileri ve isteğe bağlı GitHub karşılaştırması.
+- Git değişikliklerine bağlı güvenlik kanıtı denetimi ve tarayıcıda dar, geniş ve azaltılmış hareket ölçümleri.
 - Ortak CLI sürüm kontrolü, Codex ve Claude için isteğe bağlı otomatik beceri ve uzman seçimi.
 - Yeni sürümü etkinleştirmeden önce kayıtlı projelerin uyum denetimi ve Proje yönetiminde kısıtların gösterimi.
 - Proje yönetimi ile yerel kurulum keşfi, açık kayıt ve yedekli global geçiş.

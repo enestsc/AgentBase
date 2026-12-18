@@ -6,8 +6,9 @@ import json
 import stat
 from pathlib import Path
 
+from .adapters import POLICY_FILES
 from .catalog import asset
-from .fs import digest, json_text, relative
+from .fs import confined, digest, json_text, relative
 
 DESTINATIONS = {
     "codex": {"skills": ".agents/skills", "agents": ".codex/agents"},
@@ -23,8 +24,8 @@ def _mode(path: Path) -> int:
     return info.st_mode
 
 
-def fingerprint(home: Path, directory: str, name: str) -> str:
-    """Hash relative names and content. Do not import code or follow links."""
+def fingerprint(home: Path, directory: str, name: str, *, projected: tuple[str, bytes] | None = None) -> str:
+    """Hash the tree or a one-file preview. Never import code or follow links."""
     root = home
     for component in relative(f"{directory}/{name}").split("/"):
         root /= component
@@ -50,6 +51,8 @@ def fingerprint(home: Path, directory: str, name: str) -> str:
         remaining -= len(data)
         if len(data) > MAX_FILE or remaining < 0:
             raise ValueError("Size limit exceeded")
+        if projected and key == projected[0]:
+            data = projected[1]
         # Git checkouts can materialize text with platform-specific newlines.
         if b"\x00" not in data:
             try:
@@ -64,11 +67,12 @@ def fingerprint(home: Path, directory: str, name: str) -> str:
     return digest(json_text(sorted(entries.items())))
 
 
-def verify(home: Path, provider: str = "both", with_upstream: bool = False) -> dict:
+def audit(home: Path, provider: str = "both", with_upstream: bool = False) -> tuple[dict, dict]:
     baseline = json.loads(asset("skill-lock.json"))
-    checked, blockers = {}, []
+    checked, blockers, modes = {}, [], {}
     for host in DESTINATIONS if provider == "both" else [provider]:
         checked[host] = {}
+        modes[host] = {}
         for kind, directory in DESTINATIONS[host].items():
             checked[host][kind] = 0
             for name, expected in baseline[host][kind].items():
@@ -76,13 +80,28 @@ def verify(home: Path, provider: str = "both", with_upstream: bool = False) -> d
                     continue
                 checked[host][kind] += 1
                 try:
-                    if fingerprint(home, directory, name) == expected:
+                    actual = fingerprint(home, directory, name)
+                    optional = kind == "skills" and not name.startswith("agentbase-")
+                    if optional:
+                        if actual == baseline[host].get("autoSkills", {}).get(name):
+                            modes[host][name] = True
+                            continue
+                        if actual == expected:
+                            modes[host][name] = False
+                    if actual == expected:
                         continue
                     reason = "changed"
+                    if optional and not confined(home, f"{directory}/{name}/{POLICY_FILES[host]}").exists():
+                        reason = "missing"
                 except FileNotFoundError:
                     reason = "missing"
                 except (OSError, ValueError):
                     reason = "unsafe_or_unreadable"
                 blockers.append({"provider": host, "kind": kind, "name": name, "reason": reason})
-    return {"ok": not blockers, "checked": checked, "blockers": blockers, "with_upstream": with_upstream,
-            "limitations": "Default user paths only. Verifies packaged fingerprints, not code safety or host permissions."}
+    report = {"ok": not blockers, "checked": checked, "blockers": blockers, "with_upstream": with_upstream,
+              "limitations": "Default user paths only. Verifies packaged fingerprints, not code safety or host permissions."}
+    return report, modes
+
+
+def verify(home: Path, provider: str = "both", with_upstream: bool = False) -> dict:
+    return audit(home, provider, with_upstream)[0]

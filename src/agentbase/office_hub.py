@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .fs import confined, digest
 from .office_codex import _local_path, _read_turns, thread_key
+from .office_metrics import ClaudeMetrics, attach
 
 DAY = 86400
 CAP = 200
@@ -92,10 +93,11 @@ def _codex(home: Path, now: int, names=False):
             name = (label or "").removeprefix("/root/")
             if len(name) > 64 or not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", name):
                 name = "Subagent"
-            turns, last, activity = _read_turns(home, path, tid)
+            turns, last, activity, skills, usage = _read_turns(home, path, tid)
             state, at = turns[-1] if turns else ("unknown", int(updated))
             agent = _agent("codex", project, thread_key(ancestor), thread_key(tid), not parent,
                            name, "stopped" if archived else state, at, max(last, at), now)
+            attach(agent, skills, usage, now, since=at)
             if not archived and not agent["stale"] and activity and at <= activity[1] <= now:
                 agent.update(activity=activity[0], activityAt=activity[1])
             if names and (display := _display_name(session_name)):
@@ -106,12 +108,13 @@ def _codex(home: Path, now: int, names=False):
     return agents, len(rows) > CAP, skipped
 
 
-def _claude_record(line: bytes, session: str, folder: str):
+def _claude_record(row, session: str, worker: str):
     # Only keep derived lifecycle metadata. Message bodies never enter the snapshot.
-    row = json.loads(line)
     if not isinstance(row, dict) or row.get("sessionId") != session or row.get("type") not in ("assistant", "user"):
         return None
     if row.get("isMeta") or not isinstance(row.get("message"), dict):
+        return None
+    if (not worker and row.get("isSidechain")) or row.get("agentId") not in (None, worker):
         return None
     content = row["message"].get("content")
     if not (isinstance(content, (str, list)) and content) and not (
@@ -132,6 +135,10 @@ def _claude_record(line: bytes, session: str, folder: str):
                     name = block.get("name")
                     activity = _CLAUDE_TOOLS.get(name, "tool") if isinstance(name, str) and name.strip() else None
                     break
+    return state, at, activity
+
+
+def _claude_project(row, folder):
     # Claude encodes the initial project directory in the log folder. A later
     # tool can run in a subdirectory. Compare prefixes without touching that tree.
     cwd = _local_path(row.get("cwd"))
@@ -139,7 +146,7 @@ def _claude_record(line: bytes, session: str, folder: str):
         if re.sub(r"[^a-zA-Z0-9]", "-", str(parent)).casefold() == folder.casefold():
             cwd = parent
             break
-    return project_identity(str(cwd)), state, at, activity
+    return project_identity(str(cwd))
 
 
 @lru_cache(maxsize=256)
@@ -149,20 +156,23 @@ def _claude_tail(path: Path, session: str, size: int, mtime: int, names: bool):
         stream.seek(offset)
         lines = stream.read(size - offset).split(b"\n")
     marker = display = None
-    folder = path.parents[2].name if path.parent.name == "subagents" else path.parent.name
+    metrics = ClaudeMetrics(partial=bool(offset or lines[-1]))
+    worker = path.stem.removeprefix("agent-") if path.parent.name == "subagents" else ""
+    folder = path.parents[2].name if worker else path.parent.name
     for line in reversed(lines[1 if offset else 0:-1]):
         try:
+            row = json.loads(line)
             if names and display is None and (b'"custom-title"' in line or b'"ai-title"' in line):
-                row = json.loads(line)
                 if isinstance(row, dict) and row.get("sessionId") == session and row.get("type") in ("custom-title", "ai-title"):
                     display = _display_name(row.get("customTitle") or row.get("aiTitle"))
-            if not marker:
-                marker = _claude_record(line, session, folder)
-            if marker and (not names or display is not None):
-                break
+            if record := _claude_record(row, session, worker):
+                if not marker:
+                    marker = (_claude_project(row, folder), *record)
+                metrics.observe(row, record[0], record[1])
         except _ERRORS:
+            metrics.partial = True
             continue
-    return (*marker, display) if marker else None
+    return (*marker, display, metrics.skills, metrics.summary()) if marker else None
 
 
 def _entries(directory: Path):
@@ -206,13 +216,14 @@ def _claude(home: Path, now: int, names=False):
             if not marker:
                 skipped += 1
                 continue
-            project, state, at, activity, display = marker
+            project, state, at, activity, display, skills, usage = marker
             if at < now - DAY:
                 continue
             group = digest("agentbase.claude/" + session)[:12]
             key = group if primary else digest(group + "/" + file.stem)[:12]
             if key not in agents or agents[key]["at"] < at:
                 agents[key] = _agent("claude", project, group, key, primary, "Subagent", state, at, at, now)
+                attach(agents[key], skills, usage, now)
                 if activity and not agents[key]["stale"]:
                     agents[key].update(activity=activity, activityAt=at)
                 if display:

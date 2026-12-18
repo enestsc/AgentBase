@@ -2,7 +2,7 @@
 
 // Optional development test. Use only a disposable browser profile and the fixture server.
 const assert = require("node:assert/strict");
-const {spawn} = require("node:child_process");
+const {spawn,execFileSync} = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const {createInterface} = require("node:readline");
@@ -11,17 +11,20 @@ const output = path.resolve(process.argv[2]||"build/office-evidence");
 
 async function check(){
   const fixture=spawn(process.env.PYTHON||"python",["-u","tests/office_scenarios.py","--updates"],{
-    env:{...process.env,PYTHONPATH:path.resolve("src")},stdio:["pipe","pipe","inherit"],windowsHide:true
+    env:{...process.env,PYTHONPATH:[path.resolve("src"),path.resolve(".")].join(path.delimiter)},stdio:["pipe","pipe","inherit"],windowsHide:true
   });
   const lines=createInterface({input:fixture.stdout})[Symbol.asyncIterator]();
   let browser;
   const errors=[], report=[];
+  const script=execFileSync(process.env.PYTHON||"python",["-m","agentbase","design","--script"],{
+    env:{...process.env,PYTHONPATH:path.resolve("src")},encoding:"utf8",windowsHide:true
+  });
   try {
     const url=(await lines.next()).value;
     assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/$/);
     browser=await chromium.launch({channel:process.env.OFFICE_BROWSER||"chrome",headless:true});
     const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:"reduce"});
-    page.setDefaultTimeout(9500);
+    page.setDefaultTimeout(15000);
     page.on("pageerror",error=>errors.push(error.message));
     let disconnected=false;
     await page.route("**/*",route=>{
@@ -39,6 +42,13 @@ async function check(){
     }
     async function settle(){
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    }
+    async function measure(name){
+      await settle();
+      const sample=await page.evaluate(script);
+      fs.writeFileSync(path.join(output,"design-"+name+".json"),JSON.stringify(sample));
+      assert.ok(sample.reduced&&sample.controls>0);
+      assert.deepEqual(sample.issues,{});
     }
     async function capture(name,expected){
       if(expected!==null)await total(expected);
@@ -206,6 +216,44 @@ async function check(){
     assert.equal(await select("#assignment").innerText(),"Atlas › Codex › Harita görünümü");
     assert.match(await select("#tree .worker[aria-pressed=true]").innerText(),/Arayüz/);
     await capture("team-links",12);
+    await measure("desktop");
+    await select("#skillTrail").press("Enter");
+    await select("#activeSkill .observedSkill").waitFor();
+    assert.match(await select("#activeSkill").innerText(),/hallmark/);
+    assert.match(await select("#activeSkill").innerText(),/Okuma isteği/);
+    assert.match(await select("#usageSummary").innerText(),/2\.250/);
+    await capture("insights-live",12);
+    await select(".meterRow").filter({hasText:"agentbase-visual-review"}).first().click();
+    assert.match(await select("#activeSkill").innerText(),/Çağrıldı/);
+    assert.match(await select("#usageSummary").innerText(),/0,0175/);
+    await size(320,640);
+    await capture("insights-mobile",12);
+    await measure("mobile");
+    for(const id of ["security","design","source"]){
+      await select("#"+id+"View").click();
+      await select("#"+id+"Page h3").first().waitFor();
+      assert.ok(await select("#insightBody").evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+      await capture("insights-"+id,12);
+    }
+    assert.equal(await select(".sourceEntry").count(),5);
+    await size(1440,900);
+    if(process.env.AGENTBASE_TEST_REFS){
+      await select("#sourcePage .invoke").filter({hasText:"Otomatik seçimi aç"}).click();
+      await select("#sourcePage .ask").getByText("Vazgeç").click();
+      await select("#sourcePage .invoke").filter({hasText:"Otomatik seçimi aç"}).click();
+      await select("#sourcePage .ask").getByText("Yedekle ve uygula").click();
+      await select("#sourcePage .metric").filter({hasText:"Otomatik seçim açık"}).waitFor();
+      assert.equal(await select("#sourcePage .metric").filter({hasText:"23 / 23"}).count(),2);
+      await capture("insights-automatic",12);
+    }
+    await select("#securityView").click();
+    await select("#securityPage .invoke").filter({hasText:"Atlas · İncele"}).click();
+    await select("#securityPage .checkProject .metric").first().waitFor();
+    await select("#securityPage summary").filter({hasText:"Yetkilendirme"}).click();
+    assert.match(await select("#securityPage").innerText(),/Yetkisiz istek/);
+    if(process.env.AGENTBASE_TEST_REFS)assert.equal(await select("#securityPage .metric.good").count(),2);
+    await capture("insights-security-wide",12);
+    await page.keyboard.press("Escape");
     await select("#lead").press("Enter");
     assert.equal(await select(".tag.leader[aria-pressed=true]").textContent(),parent);
     assert.equal(await select(".tag.child.related").count(),2);

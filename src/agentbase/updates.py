@@ -9,7 +9,7 @@ import time
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import __version__, routing
+from . import __version__, routing, skill_updates
 from .adapters import user_files
 from .compatibility import Incompatible, check_project
 from .fs import AgentBaseError, atomic_write, batch_write, confined, digest, json_text, project_lock, read_json
@@ -175,6 +175,11 @@ class UpdateCenter:
         changes = record["before"]
         if not isinstance(changes, dict) or set(record["after"]) != set(changes):
             raise AgentBaseError("Malformed backup.")
+        if root == self.home and record.get("operation") == "skill_mode":
+            restored = skill_updates.plan(root, before, False, restore=changes)
+            if any(_hash(before[name]) != record["after"][name] for name in restored):
+                raise AgentBaseError("File changed since upgrade.")
+            return restored
         global_names = set(user_files()) | {INSTALL, *routing.PATHS} if root == self.home else set()
         for name, body in changes.items():
             allowed = name in global_names if root == self.home else (
@@ -186,7 +191,7 @@ class UpdateCenter:
                 raise AgentBaseError("File changed since upgrade.")
         return changes
 
-    def _process(self, root, batch="", *, undo=False, release="", share=False, route=None):
+    def _process(self, root, batch="", *, undo=False, release="", share=False, route=None, skill_mode=None):
         global_target = root == self.home
         try:
             _check_root(root)
@@ -199,6 +204,8 @@ class UpdateCenter:
                 before = {}
                 if undo:
                     changes = self._restore_files(root, before, batch)
+                elif global_target and skill_mode is not None:
+                    changes = skill_updates.plan(root, before, skill_mode)
                 elif global_target:
                     changes = self._global(before, release, route)
                 elif share:
@@ -215,6 +222,8 @@ class UpdateCenter:
                 if not undo:
                     record = {"before": {name: before[name] for name in changes},
                               "after": {name: _hash(value) for name, value in changes.items()}}
+                    if skill_mode is not None:
+                        record["operation"] = "skill_mode"
                     payload = json_text(record).encode()
                     if len(payload) > 4_000_000:
                         raise AgentBaseError("Backup too large.")
@@ -259,6 +268,16 @@ class UpdateCenter:
             self._check_runtime()
             batch = "" if dry_run else str(time.time_ns())
             return self._report([self._process(self.home, batch, route=enabled)])
+
+    def skill_mode(self, enabled: bool, *, dry_run=False, signature=""):
+        if type(enabled) is not bool or not self.enabled:
+            raise AgentBaseError("Use an enabled update center and a boolean skill mode.")
+        with nullcontext() if dry_run else project_lock(self.directory):
+            self._check_runtime()
+            if signature and self.signature() != signature:
+                raise AgentBaseError("Preview expired.")
+            batch = "" if dry_run else str(time.time_ns())
+            return self._report([self._process(self.home, batch, skill_mode=enabled)])
 
     def share(self, root: Path, *, dry_run=False, signature=""):
         root = root.absolute()

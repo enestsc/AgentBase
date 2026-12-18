@@ -44,6 +44,23 @@ label. Neither raw tool names nor their arguments, results or conversation text
 are sent as activity. A new turn clears the previous category. Claude activity
 uses only the latest valid message when it contains tool metadata.
 
+### Skills and usage
+
+**Beceriler → Canlı** distinguishes reported skill invocations, requests to
+read a known SKILL.md and explicit Codex thread reports. Only exact catalog
+names from recognized event fields and simple single-file reads are eligible.
+The office shows signals for up to five minutes within an active turn. Absence
+of a signal does not prove a skill was unused. The optional command
+`agentbase office skill NAME` stores up to 256 local records under
+`~/.agentbase-updates/skill-signals.json` with a hashed thread key, provider,
+name and time. Old records are removed on the next report.
+
+Totals cover the current filtered records. Codex reports a cumulative thread
+counter. Claude usage is deduplicated by message ID in the bounded log tail.
+Truncated observations can yield partial totals. Prices are shown only where
+reported by the provider. No model is called to calculate usage.
+See [the operating guide](insights.tr.md) for controls and limitations.
+
 The top-right controls switch between day and night, pause animation or
 expand the room. The browser remembers the theme. If native fullscreen is
 unavailable the office fills the window. Press Esc or the same control to exit.

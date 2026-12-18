@@ -59,11 +59,22 @@ entries, depth 12, 4 MB per file and 20 MB total.
 Run `python scripts/stage_user.py build/user-full --refs build/references`
 when those checkouts are in `build/references`. The command packages the skill
 directories and credits locally. It installs no vendor plugins or hooks. Each
-upstream skill has explicit-invocation metadata for its host. Review bundled
+upstream skill initially requires explicit invocation. Review bundled
 scripts and runtime requirements before running them. Some workflows require
 Bash, Node, extra tools or a separate approval. Use `$brainstorming` or
 `/brainstorming` to select a specific original. Use `agentbase-workflow`
 to choose an approach across design, development, verification and delivery.
+
+With the managed launcher and the complete verified pack, preview
+`agentbase library --automatic --dry-run`, then use `agentbase library --automatic`.
+The launcher backs up 23 Codex policy files and 23 Claude frontmatter files
+when switching both providers from the initial mode. It accepts only the
+packaged fingerprints. `agentbase library --manual` reverses this choice.
+Start new sessions to reload discovery. The host still decides what to load.
+The equivalent control is **Beceriler → Kaynaklar**. This setting is separate
+from the managed routing instructions. `agentbase library --online` checks the
+four public sources and the Cloudflare reference on GitHub. It does not install
+or execute upstream changes. New source revisions require a reviewed package.
 
 [Cloudflare's audit workflow](https://github.com/cloudflare/security-audit-skill/tree/ff8913ca900023b4b50b7d0db54fb9c321d7d29f)
 informed the separation of evidence collection and verification. AgentBase

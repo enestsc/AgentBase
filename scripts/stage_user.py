@@ -9,18 +9,11 @@ import subprocess
 import zipfile
 from pathlib import Path
 
-from agentbase.adapters import user_files
+from agentbase.adapters import POLICY_FILES, selection_policy, user_files
 from agentbase.catalog import skills
 from agentbase.fs import json_text
 from agentbase.integrity import DESTINATIONS, fingerprint
-
-PACKS = {
-    "upstream-superpowers": ("obra/superpowers", "522986dabe61efd8bee711a6ffe30df679cf6195", None),
-    "ref-skills": ("emilkowalski/skills", "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
-                   {"emil-design-eng", "animate", "animation-performance", "fix-layout-shift", "interrupt-ui", "review-animations"}),
-    "ref-hallmark": ("Nutlope/hallmark", "04977e15f3dfd6ee4b74c887dac3eb52665d6c92", {"hallmark"}),
-    "ref-andrej-karpathy-skills": ("multica-ai/andrej-karpathy-skills", "2c606141936f1eeef17fa3043a72095b4765b9c2", {"karpathy-guidelines"}),
-}
+from agentbase.skill_updates import PACKS
 
 
 def write(path, content):
@@ -88,6 +81,17 @@ def write_lock(preview):
                 path.name: fingerprint(preview, directory, path.name)
                 for path in sorted((preview / directory).iterdir(), key=lambda p: p.name)
             }
+        directory = targets["skills"]
+        policy = POLICY_FILES[provider]
+        automatic = lock[provider]["autoSkills"] = {}
+        for name in lock[provider]["skills"]:
+            if name.startswith("agentbase-"):
+                continue
+            body = (preview / directory / name / policy).read_bytes().decode()
+            if selection_policy(provider, body, False) != body:
+                raise ValueError("Expected a manual-only staging tree.")
+            enabled = selection_policy(provider, body, True)
+            automatic[name] = fingerprint(preview, directory, name, projected=(policy, enabled.encode()))
     write(preview / "skill-lock.json", json_text(lock))
 
 

@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -53,6 +54,12 @@ def _codex(db, home, cwd, session, title, suffix, role, working, at, *, long_tur
                           "payload": {"type": "message", "content": "x" * (1024 * 1024)}}] * 13)
         tool = {"Arayüz": "apply_patch", "Sunucu": "read_file", "Mimar": "update_plan",
                 "Tasarım": "view_image", "Güvenlik": "web_search"}.get(role, "exec_command")
+        rows.append({"timestamp": _stamp(at - 2), "type": "token_usage_record",
+                     "payload": {"thread_id": tid, "thread_token_usage": {"total_tokens": 2250 if suffix else 3750}}})
+        if role == "Arayüz":
+            rows.append({"timestamp": _stamp(at - 1), "type": "response_item",
+                         "payload": {"type": "function_call", "name": "read_file",
+                                     "arguments": '{"path":".agents/skills/hallmark/SKILL.md"}'}})
         rows.append({"timestamp": _stamp(at), "type": "response_item",
                      "payload": {"type": "function_call", "name": tool}})
     else:
@@ -71,8 +78,13 @@ def _claude(home, cwd, session, title, suffix, working, at):
     rows = [] if suffix else [{"type": "custom-title", "sessionId": session, "customTitle": title}]
     tool = {"": "Edit", "-1": "Grep", "-2": "Bash"}.get(suffix, "Read")
     tools = [{"type": "tool_use", "name": tool}] if working else []
+    if working:
+        tools.insert(0, {"type": "tool_use", "name": "Skill",
+                         "input": {"skill": "animate" if suffix else "agentbase-visual-review"}})
     rows.append({"type": "assistant", "sessionId": session, "timestamp": _stamp(at), "cwd": str(cwd),
-                 "message": {"content": tools, "stop_reason": "tool_use" if working else "end_turn"}})
+                 "costUSD": 0.0175, "message": {"id": "msg-" + session + suffix, "content": tools,
+                 "usage": {"input_tokens": 1250, "output_tokens": 250},
+                 "stop_reason": "tool_use" if working else "end_turn"}})
     _write(path, rows)
 
 
@@ -164,6 +176,14 @@ if __name__ == "__main__":
             center = UpdateCenter(Path(home))
             center.enable("a" * 40)
             assert center.apply(False)["ok"] and center.routing(True)["ok"]
+            if refs := os.getenv("AGENTBASE_TEST_REFS"):
+                from contextlib import redirect_stdout
+
+                from scripts.stage_user import PACKS, upstream
+
+                with redirect_stdout(sys.stderr):
+                    for folder, args in PACKS.items():
+                        upstream(center.home, Path(refs) / folder, *args)
             new = center.home / "Desktop/Deniz"
             new.mkdir(parents=True)
             install(new)
@@ -175,6 +195,14 @@ if __name__ == "__main__":
                 old_install(path)
                 center.register(path)
             (center.home / "Pusula/.agentbase/policy.md").write_bytes(b"custom")
+            # Only the synthetic Atlas fixture has a Git history.
+            example = center.home / "Atlas"
+            env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+            env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+            for cmd in (["init", "-q"], ["commit", "--allow-empty", "-qm", "initial"]):
+                subprocess.run(["git", "-c", "core.hooksPath=" + os.devnull, "-c", "user.name=Test",
+                                "-c", "user.email=test@example.invalid", *cmd], check=True, env=env, cwd=example)
+            (example / "permissions.py").write_bytes(b"# synthetic policy")
             serve(UpdateActions(center))
     else:
         serve()

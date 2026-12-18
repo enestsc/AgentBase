@@ -18,6 +18,8 @@ jobs:
           node-version: "22"
       - run: node --check src/agentbase/assets/office.js
       - run: node --check src/agentbase/assets/office-updates.js
+      - run: node --check src/agentbase/assets/office-insights.js
+      - run: node --check src/agentbase/assets/office-design.js
       - run: node --test tests/office-ui.test.cjs
   build:
     # Paket gerçekten üretilebiliyor ve metadata/README geçerli mi? Yayından önce burada yakalanır.

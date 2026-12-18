@@ -3,6 +3,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {key,active,isPast,room,search,visible} = require("../src/agentbase/assets/office-model.js");
 
+test("usage keeps unknown prices distinct from zero and counts each thread once",()=>{
+  const {usage}=require("../src/agentbase/assets/office-model.js");
+  const a={id:"main",usage:{totalTokens:5,costUsd:0}},b={id:"worker",usage:{totalTokens:17}};
+  assert.deepEqual(usage([a,a,b]),{count:2,known:2,priced:1,total:22,cost:0,partial:false,costPartial:true});
+  assert.equal(usage([b]).cost,null);
+  assert.equal(usage([a,{id:"missing"}]).partial,true);
+  assert.equal(usage([{id:"missing"}]).total,null);
+  assert.equal(usage([{id:"child",usage:{totalTokens:5,partial:true}}]).partial,true);
+});
+
 const workers=Array.from({length:19},(_,i)=>({
   id:String(i),provider:i%2?"claude":"codex",projectId:i<8?"A":"B",group:"g"+(i%4),state:"working"
 }));

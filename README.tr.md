@@ -16,6 +16,11 @@ eşzamanlı çalışma sınırını belirlemez. Başlıkların aynı makinede g�
 istemiyorsan `--session-names` seçeneğini çıkar. Yerel portta ayrıca kimlik doğrulama yoktur.
 [Ofis rehberi](docs/office.tr.md) proje, konuşma ve kanca seçeneklerini açıklar.
 
+**Beceriler** panelinde ajanı seçerek son beceri sinyallerini ve bildirilen
+tüketimi gör. **Güvenlik** proje değişikliklerinden kontrol listesi çıkarır.
+**Tasarım** açık sayfayı ölçer. **Kaynaklar** ek becerilerin seçimini ve GitHub
+sürümlerini yönetir. [Örnekler ve sınırlar](docs/insights.tr.md).
+
 ## Merkezi güncelleme
 
 Windows kullanıcı kurulumunda **Güncellemeler → Tümünü güncelle** ile global
@@ -38,6 +43,9 @@ izinlerine bağlıdır. Yeni global sürüm etkinleşmeden önce tüm kayıtlı 
 
 21 yerleşik beceri ve 19 uzman rolü paketle gelir. [Kullanıcı kurulumuna](docs/user-setup.md)
 isteğe bağlı 23 özgün beceri eklenebilir. Dış kaynakların kancaları otomatik kurulmaz.
+Tam kurulumda `agentbase library --automatic --dry-run` ile önizle.
+`agentbase library --automatic` iki sağlayıcıda otomatik seçime izin verir.
+`agentbase library --manual` ile bu 23 beceriyi tekrar adıyla çağırmaya dönebilirsin.
 
 | Özgün proje | AgentBase ile ilişkisi |
 |---|---|

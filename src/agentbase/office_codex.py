@@ -14,12 +14,15 @@ from functools import lru_cache
 from pathlib import Path
 
 from .fs import AgentBaseError, confined, digest
+from .office_metrics import attach, codex_skill, codex_usage
 
 # Private formats can change. Only recognize complete records with known envelope prefixes.
 _HEADER = rb'^\{"timestamp":"([\dT:.Z+-]{16,40})",(?:"ordinal":\d+,)?"type":"'
 _TURN = re.compile(_HEADER + rb'event_msg","payload":\{"type":"(task_started|task_complete|turn_aborted)"', re.M)
 _EVENT = re.compile(_HEADER, re.M)
 _CALL = re.compile(_HEADER + rb'response_item","payload":\{"type":"(?:function_call|custom_tool_call|web_search_call)"', re.M)
+_COUNT = re.compile(_HEADER + rb'(?:token_usage_record"|event_msg","payload":\{"type":"token_count")')
+_SKILL = re.compile(_HEADER + rb'event_msg","payload":\{"type":"(?:skill_invoked|skill_used)"')
 _TOOLS = {
     "apply_patch": "edit", "exec_command": "terminal", "shell_command": "terminal", "shell": "terminal",
     "spawn_agent": "delegate", "send_input": "coordinate", "wait_agent": "wait", "wait_for_agent": "wait",
@@ -29,7 +32,7 @@ _STATES = {b"task_started": "working", b"task_complete": "done", b"turn_aborted"
 _BLOCK = 256 * 1024
 _MAX_RECORD = 8 * 1024 * 1024
 _HISTORY = 8 * 1024 * 1024
-_EMPTY = ((), 0, None)
+_EMPTY = ((), 0, None, {}, None)
 _TREE = """
 WITH RECURSIVE family(id) AS (
   SELECT id FROM threads WHERE id=? AND matches_project(cwd)
@@ -52,7 +55,7 @@ def _seconds(raw: bytes) -> int:
     return int(datetime.fromisoformat(raw.decode("ascii")).timestamp())
 
 
-def _payload(data, match):
+def _payload(data, match, thread):
     """Validate complete envelopes before a prefix can affect turn state or freshness."""
     if not data.endswith(b"\n"):
         return None
@@ -60,22 +63,31 @@ def _payload(data, match):
         record = json.loads(data)
         if record["timestamp"] != match[1].decode("ascii") or not isinstance(record["type"], str) or not record["type"]:
             return None
+        _seconds(match[1])
         if match.re == _TURN and record["type"] != "event_msg":
             return None
         if match.re == _CALL and record["type"] != "response_item":
             return None
+        if match.re == _COUNT and record["type"] not in ("event_msg", "token_usage_record"):
+            return None
+        if match.re == _SKILL and record["type"] != "event_msg":
+            return None
         payload = record.get("payload")
-        return payload if isinstance(payload, dict) else None
-    except (KeyError, TypeError, ValueError, RecursionError):
+        if not isinstance(payload, dict):
+            return None
+        if record["type"] == "token_usage_record" or payload.get("type") in (
+            "skill_invoked", "skill_used", "token_count", "function_call", "custom_tool_call"
+        ):
+            if payload.get("thread_id", thread) != thread:
+                return None
+        return payload
+    except (KeyError, TypeError, ValueError, OverflowError, OSError, RecursionError):
         return None
 
 
-def _activity(data, call):
-    # Do not inspect commands, tool arguments or message text to infer intent.
-    if len(data) > 512 * 1024:
-        return None
+def _activity(payload, call):
+    # Tool categories never depend on free text or command contents.
     try:
-        payload = _payload(data, call)
         if not payload:
             return None
         name = payload.get("name")
@@ -130,16 +142,17 @@ def _records(stream, start, size):
         right = left
 
 
-def _scan(stream, start, size, previous, anchor):
-    turns, observed, activity = previous
+def _scan(stream, start, size, previous, anchor, thread):
+    turns, observed, activity, previous_skills, usage = previous
+    skills = {}
     recent = []
     boundary = start
-    found_call = False
+    found_call = found_usage = False
     for offset, end, data in _records(stream, start, size):
         if boundary == start:
             boundary = end
             last = _EVENT.match(data)
-            if last and _payload(data, last) is not None:
+            if last and _payload(data, last, thread) is not None:
                 observed = _seconds(last[1])
         # Limit optional history, never the search for the latest lifecycle event.
         if recent and size - offset > _HISTORY:
@@ -147,22 +160,34 @@ def _scan(stream, start, size, previous, anchor):
         if marker := _TURN.match(data):
             if not recent:
                 anchor = offset
-            payload = _payload(data, marker)
+            payload = _payload(data, marker, thread)
             if not payload or payload.get("type") != marker[2].decode("ascii"):
                 turns = ()
                 break
             recent.append((_STATES[marker[2]], _seconds(marker[1])))
             if len(recent) == 4 or size - offset >= _HISTORY:
                 break
-        elif not recent and not found_call and (call := _CALL.match(data)):
-            found_call = True
-            activity = _activity(data, call)
+        elif not found_usage and len(data) <= 64 * 1024 and (count := _COUNT.match(data)):
+            payload = _payload(data, count, thread)
+            if payload and (totals := codex_usage(payload)):
+                usage = (_seconds(count[1]), totals)
+                found_usage = True
+        elif not recent and (event := _CALL.match(data) or _SKILL.match(data)):
+            payload = _payload(data, event, thread) if len(data) <= 512 * 1024 else None
+            if event.re == _CALL and not found_call:
+                found_call = True
+                activity = _activity(payload, event)
+            if payload and (hit := codex_skill(payload)):
+                skills.setdefault(hit[0], (_seconds(event[1]), hit[1]))
     if recent and not found_call:
         activity = None
+    if not recent:
+        skills = previous_skills | skills
     turns = (turns + tuple(reversed(recent)))[-4:]
     if not turns or turns[-1][0] != "working":
         activity = None
-    return boundary, anchor, (turns, max(observed, activity[1] if activity else 0), activity)
+        skills = {}
+    return boundary, anchor, (turns, max(observed, activity[1] if activity else 0), activity, skills, usage)
 
 
 def _guard(stream, end, anchor):
@@ -175,7 +200,8 @@ def _guard(stream, end, anchor):
 class _Cursor:
     """One in-memory summary per file. Revisit partial rows after the next append."""
 
-    def __init__(self):
+    def __init__(self, thread):
+        self.thread = thread
         self.lock = threading.Lock()
         self.size = self.modified = self.end = 0
         self.guard = None
@@ -188,9 +214,9 @@ class _Cursor:
                 return self.summary
             with path.open("rb") as stream:
                 if size > self.size and self.end and _guard(stream, self.end, self.anchor) == self.guard:
-                    end, anchor, summary = _scan(stream, self.end, size, self.summary, self.anchor)
+                    end, anchor, summary = _scan(stream, self.end, size, self.summary, self.anchor, self.thread)
                 else:
-                    end, anchor, summary = _scan(stream, 0, size, _EMPTY, None)
+                    end, anchor, summary = _scan(stream, 0, size, _EMPTY, None, self.thread)
                 guard = _guard(stream, end, anchor)
             self.size, self.modified = size, modified
             self.anchor = anchor
@@ -199,8 +225,8 @@ class _Cursor:
 
 
 @lru_cache(maxsize=256)
-def _cursor(path, device, inode):
-    return _Cursor()
+def _cursor(path, device, inode, thread):
+    return _Cursor(thread)
 
 
 def _local_path(value: str) -> Path:
@@ -216,14 +242,14 @@ def _read_turns(home: Path, path: str, thread: str):
     try:
         relative = _local_path(path).relative_to(home / "sessions")
         if not relative.name.endswith("-" + thread + ".jsonl"):
-            return (), 0, None
+            return _EMPTY
         file = confined(home, "sessions/" + relative.as_posix())
         if not file.is_file():
-            return (), 0, None
+            return _EMPTY
         info = file.stat()
-        return _cursor(file, info.st_dev, info.st_ino).read(file, info.st_size, info.st_mtime_ns)
+        return _cursor(file, info.st_dev, info.st_ino, thread).read(file, info.st_size, info.st_mtime_ns)
     except (OSError, ValueError, TypeError, OverflowError, RuntimeError):
-        return (), 0, None
+        return _EMPTY
 
 
 def _same_project(cwd: str, root: Path) -> bool:
@@ -272,7 +298,7 @@ class CodexTree:
             label = (name or "").removeprefix("/root/")
             if not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", label) or len(label) > 64:
                 label = "Subagent"
-            turns, last, activity = _read_turns(self.home, path, tid)
+            turns, last, activity, skills, usage = _read_turns(self.home, path, tid)
             state, at = turns[-1] if turns else ("unknown", updated)
             item = {"provider": "codex", "source": "native", "id": key, "primary": primary,
                     "role": "Orchestrator" if primary else label}
@@ -285,7 +311,9 @@ class CodexTree:
             stale = state == "working" and not 0 <= now - max(last, at) < 300
             if state == "working" and not stale and activity and at <= activity[1] <= now:
                 item.update(activity=activity[0], activityAt=activity[1])
-            agents.append(item | {"state": state, "at": at, "last": max(last, at), "stale": stale})
+            item.update(state=state, at=at, last=max(last, at), stale=stale)
+            attach(item, skills, usage, now, since=at)
+            agents.append(item)
         agents.sort(key=lambda a: (not a["primary"], -a["at"], a["id"]))
         return {"ready": True, "agents": agents, "truncated": len(rows) > 200,
                 "events": sorted(events, key=lambda a: -a["at"])[:20]}

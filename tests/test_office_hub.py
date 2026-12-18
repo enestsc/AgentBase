@@ -64,6 +64,166 @@ class AllProjectsTests(unittest.TestCase):
     def read(self):
         return snapshot(self.home, OfficeHub())
 
+    def test_codex_skill_evidence_and_usage_follow_each_worker_across_appends(self):
+        self.add_codex("Atlas", "lead", at=NOW-1)
+        self.add_codex("Atlas", "worker", parent="lead")
+
+        def append(tid, envelope, kind, **payload):
+            with (self.codex / f"sessions/rollout-{tid}.jsonl").open("ab") as stream:
+                stream.write(line({"timestamp": stamp(NOW), "type": envelope, "payload": {"type": kind, **payload}}))
+
+        append("lead", "event_msg", "skill_invoked", skill="agentbase-office", extra="secret-path")
+        append("worker", "response_item", "function_call", name="read_file",
+               arguments=json.dumps({"path": ".agents/skills/hallmark/SKILL.md"}))
+        total = {"total_token_usage": {"input_tokens": 7, "cached_input_tokens": 4, "output_tokens": 4, "total_tokens": 11}}
+        for _ in range(2):
+            append("lead", "event_msg", "token_count", info=total)
+        agents = {a["primary"]: a for a in self.read()["agents"]}
+        self.assertEqual(agents[True].get("skills"), [{"at": NOW, "name": "agentbase-office", "source": "invoked"}])
+        self.assertEqual(agents[False].get("skills"), [{"at": NOW, "name": "hallmark", "source": "read"}])
+        self.assertEqual(agents[True]["usage"], {"totalTokens": 11, "partial": False})
+        self.assertNotIn("usage", agents[False])
+        self.assertNotIn("secret-", json.dumps(agents))
+        append("lead", "response_item", "function_call", name="apply_patch", arguments="secret-content")
+        lead = next(a for a in self.read()["agents"] if a["primary"])
+        self.assertEqual(lead["skills"], agents[True]["skills"])
+        self.assertEqual(lead["activity"], "edit")
+        with patch("agentbase.office_hub.time.time", return_value=NOW+300):
+            self.assertTrue(all("skills" not in a for a in self.read()["agents"]))
+        append("lead", "event_msg", "task_complete")
+        append("lead", "event_msg", "task_started")
+        lead = next(a for a in self.read()["agents"] if a["primary"])
+        self.assertNotIn("skills", lead)
+        self.assertEqual(lead["usage"], agents[True]["usage"])
+
+    def test_latest_thread_counter_wins_over_turn_counters_and_invalid_reports(self):
+        self.add_codex("Atlas", "lead")
+        path = self.codex / "sessions/rollout-lead.jsonl"
+
+        def report(total, thread="lead", cost=None):
+            return line({"timestamp": stamp(NOW), "ordinal": 2, "type": "token_usage_record", "payload": {
+                "thread_id": thread, "response_id": "secret-id", "usage": {"total_tokens": 7, "cost_usd": 99},
+                "turn_token_usage": {"total_tokens": 11},
+                "thread_token_usage": {"total_tokens": total, "cost_usd": cost, "cached_input_tokens": 10}}})
+
+        with path.open("ab") as stream:
+            stream.write(line({"timestamp": stamp(NOW), "type": "event_msg", "payload": {
+                "type": "token_count", "info": {"total_token_usage": {"total_tokens": 15}}}}))
+            stream.write(report(50, cost=0.02) * 2 + report(999, "foreign"))
+            for bad in (True, -1, 1.5, 10**30, "55", {}, None):
+                stream.write(report(bad))
+            stream.write(report(88, cost=float("nan"))[:-2])
+        agent, = self.read()["agents"]
+        self.assertEqual(agent["usage"], {"totalTokens": 50, "costUsd": 0.02, "partial": False})
+        self.assertNotIn("secret-", json.dumps(agent))
+        with path.open("ab") as stream:
+            stream.write(b"}\n")
+        agent, = self.read()["agents"]
+        self.assertEqual(agent["usage"], {"totalTokens": 88, "partial": False})
+
+    def test_only_exact_skill_reads_qualify_and_same_name_keeps_latest_observation(self):
+        self.add_codex("Atlas", "lead")
+        path = self.codex / "sessions/rollout-lead.jsonl"
+
+        def call(cmd, namespace="functions"):
+            return line({"timestamp": stamp(NOW), "type": "response_item", "payload": {
+                "type": "function_call", "name": "exec_command", "namespace": namespace,
+                "arguments": json.dumps({"cmd": cmd, "secret": "agentbase-verify-security"})}})
+
+        cmd = 'Get-Content -LiteralPath "$HOME\\.agents\\skills\\hallmark\\SKILL.md"'
+        with path.open("ab") as stream:
+            for bad in ("echo " + cmd, cmd+"; more", cmd+" | more", cmd.replace("hallmark", "secret-thing"),
+                        cmd.replace("$HOME", "../unrelated"), cmd.replace("hallmark", "../hallmark")):
+                stream.write(call(bad))
+            stream.write(call(cmd, "other"))
+            stream.write(line({"timestamp": stamp(NOW), "type": "response_item", "payload": {
+                "type": "message", "content": "$hallmark", "name": "Skill"}}))
+        self.assertNotIn("skills", self.read()["agents"][0])
+        with path.open("ab") as stream:
+            stream.write(call(cmd) * 2)
+        skill, = self.read()["agents"][0]["skills"]
+        self.assertEqual(skill, {"name": "hallmark", "source": "read", "at": NOW})
+        with path.open("ab") as stream:
+            stream.write(line({"timestamp": stamp(NOW), "type": "event_msg", "payload": {
+                "type": "skill_invoked", "skill": {"name": "hallmark"}}}))
+        self.assertEqual(self.read()["agents"][0]["skills"], [skill | {"source": "invoked"}])
+
+    def test_claude_skill_calls_and_deduplicated_usage_are_agent_local(self):
+        for child in (False, True):
+            path = self.add_claude("Atlas", "private-chat", child=child)
+            base = {"sessionId": "private-chat", "timestamp": stamp(NOW), "cwd": str(self.home / "Atlas")}
+            tool = {"type": "tool_use", "name": "Skill", "input": {"skill": "hallmark", "args": "secret-prompt"}}
+            if child:
+                tool = {"type": "tool_use", "name": "Read",
+                        "input": {"file_path": ".claude/skills/agentbase-verify-security/SKILL.md"}}
+            msg = {"id": "private-1", "stop_reason": "tool_use", "content": [tool],
+                   "usage": {"input_tokens": 3, "output_tokens": 2, "cache_read_input_tokens": 4,
+                             "cache_creation_input_tokens": 1, "cache_creation": {"ephemeral_5m_input_tokens": 1}}}
+            row = base | {"type": "assistant", "message": msg, "costUSD": 0.01}
+            tool_result = base | {"type": "user", "message": {"content": [{"type": "tool_result", "content": "secret"}]}}
+            second = row | {"message": msg | {"id": "private-2", "content": [{"type": "text", "text": "secret"}]}}
+            path.write_bytes(line(row) * 2 + (b"" if child else line(tool_result) + line(second)))
+            os.utime(path, (NOW, NOW))
+        by_primary = {a["primary"]: a for a in self.read()["agents"]}
+        self.assertEqual(by_primary[True].get("skills"), [{"at": NOW, "name": "hallmark", "source": "invoked"}])
+        self.assertEqual(by_primary[False].get("skills"), [{"at": NOW, "name": "agentbase-verify-security", "source": "read"}])
+        self.assertEqual(by_primary[True]["usage"], {"totalTokens": 20, "costUsd": 0.02, "partial": False})
+        self.assertEqual(by_primary[False]["usage"], {"totalTokens": 10, "costUsd": 0.01, "partial": False})
+        self.assertNotIn("secret", json.dumps(by_primary))
+        self.assertNotIn("private-", json.dumps(by_primary))
+        with path.open("ab") as stream:
+            stream.write(line(base | {"type": "user", "message": {"content": "new turn"}}))
+        os.utime(path, (NOW, NOW))
+        child = next(a for a in self.read()["agents"] if not a["primary"])
+        self.assertNotIn("skills", child)
+        self.assertEqual(child["usage"], by_primary[False]["usage"])
+
+    def test_claude_truncation_untrusted_tools_and_missing_usage_are_not_silent(self):
+        path = self.add_claude("Atlas", "chat")
+        base = {"sessionId": "chat", "timestamp": stamp(NOW), "cwd": str(self.home / "Atlas"), "type": "assistant"}
+        msg = {"id": "private", "usage": {"input_tokens": 5, "output_tokens": 3}, "content": [
+            {"type": "text", "text": "Skill: hallmark"},
+            {"type": "tool_use", "name": "Skill", "input": {"skill": "hallmark secret-arg"}},
+            {"type": "tool_use", "name": "plugin/Skill", "input": {"skill": "hallmark"}},
+            {"type": "tool_use", "name": "Skill", "input": {"skill": ["secret-token"]}}]}
+        row = base | {"message": msg}
+        path.write_bytes(b"x" * (513*1024) + b"\n" + line(row))
+        os.utime(path, (NOW, NOW))
+        agent, = self.read()["agents"]
+        self.assertEqual(agent["usage"], {"totalTokens": 8, "partial": True})
+        self.assertNotIn("skills", agent)
+        self.assertNotIn("secret", json.dumps(agent))
+        corrupt = base | {"message": msg | {"id": "other", "usage": {"input_tokens": False, "output_tokens": 7}}}
+        path.write_bytes(line(corrupt) + line(row))
+        os.utime(path, (NOW, NOW))
+        self.assertEqual(self.read()["agents"][0]["usage"], agent["usage"])
+        path.write_bytes(line(corrupt))
+        os.utime(path, (NOW, NOW))
+        self.assertNotIn("usage", self.read()["agents"][0])
+
+    def test_conflicting_worker_metadata_or_bad_timestamps_do_not_forge_signals(self):
+        self.add_codex("Atlas", "lead")
+        with (self.codex / "sessions/rollout-lead.jsonl").open("ab") as stream:
+            for tid, at in (("foreign", stamp(NOW)), ("lead", "2027-15-90T21:15:00Z")):
+                stream.write(line({"type": "irrelevant"}))
+                stream.write(line({"timestamp": at, "type": "event_msg",
+                                   "payload": {"type": "skill_invoked", "thread_id": tid, "name": "hallmark"}}))
+        for child in (False, True):
+            path = self.add_claude("Atlas", "chat", child=child)
+            row = {"sessionId": "chat", "timestamp": stamp(NOW), "cwd": str(self.home/"Atlas"),
+                   "type": "assistant", "isSidechain": True, "agentId": "foreign",
+                   "message": {"id": "other", "usage": {"total_tokens": 25}, "content": [
+                       {"type": "tool_use", "name": "Skill", "input": {"skill": "hallmark"}}]}}
+            with path.open("ab") as stream:
+                stream.write(line(row))
+            os.utime(path, (NOW, NOW))
+        agents = self.read()["agents"]
+        self.assertEqual(len(agents), 3)
+        for agent in agents:
+            self.assertEqual(agent["state"], "working")
+            self.assertNotIn("usage", agent)
+            self.assertNotIn("skills", agent)
+
     def test_cold_start_finds_lead_and_worker_beyond_eight_mib(self):
         self.add_codex("Atlas", "lead", at=NOW-700)
         self.add_codex("Atlas", "worker", parent="lead", at=NOW-600)
