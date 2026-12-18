@@ -59,7 +59,7 @@ Claude Code’da bitişi gözlenmemiş son etkinlik sayılır. Beş dakika sinya
 kayıt etkin sayılmaz. Açık tur bir onay bekliyor olabilir. Bir sağlayıcı okunamazsa
 diğeri çalışmaya devam eder. Sağlayıcıların özel dosya biçimleri değişebilir.
 
-Codex için yerel durum dizini ve oturum dosyalarının son 8 MiB bölümü,
+Codex için yerel durum dizini ve oturum dosyalarındaki son tur işaretleri,
 Claude için ana ve alt oturum günlüklerinin son 512 KiB bölümü kullanılır.
 Kök oturumun çalışma dizini esas alınır. Bilinen `.workspace` ve
 `.claude/worktrees` alt klasörleri proje kökünde birleştirilir.
@@ -124,11 +124,18 @@ Yeniden çağrıldığında etiketi tekrar gönder. Bu görünümde dosya adlar�
 
 Bu seçenek Codex'in değişebilen iç biçimlerine bağlıdır. Office, `CODEX_HOME`
 (varsayılan `~/.codex`) altındaki `state_5.sqlite` dosyasını salt okunur açar.
-Olay işaretlerini yerelde ararken her eşleşen oturum dosyasının sonundan
-en fazla 8 MiB okur. Oturum metni panoya veya Office kaydına aktarılmaz. İşaret bulunamazsa,
-biçim değişirse veya verilere erişilemezse durum belirsiz kalabilir.
-Çok uzun bir turda başlangıç işareti son 8 MiB dışında kalırsa durum
-belirsiz olabilir. **Tüm projeler** görünümü Claude Code'un yerel kayıtlarını
+İlk okumada son tur işareti için dosyayı 256 KiB parçalarla geriye doğru
+tarar. Çok uzun turlarda 8 MiB sınırını geçebilir. İşaret yoksa dosyanın
+başına kadar gidebilir. Sonraki kontrollerde dosya kimliğini, boyutunu ve
+değişiklik zamanını kullanır. Dosya uzadığında kısa bir tutarlılık kontrolü
+yapar ve son tamamlanmış satırdan devam eder. Yarım satırlar tamamlanana
+kadar hesaba katılmaz. Tek bir kaydı doğrulama sınırı 8 MiB'dir.
+
+Önbellek yalnızca bellekte tutulur. Mesaj içerikleri ve komutlar panoya
+veya Office kaydına aktarılmaz. Geçerli bir başlangıç olmadan yeni bir
+zaman sinyali ajanı çalışıyor göstermez. İşaret bulunamazsa, biçim değişirse
+veya verilere erişilemezse durum belirsiz kalabilir.
+**Tüm projeler** görünümü Claude Code'un yerel kayıtlarını
 kancasız okur. Tek projeye bildirim göndermek için isteğe bağlı kancalar vardır.
 
 ## İlk bildirimi gönder

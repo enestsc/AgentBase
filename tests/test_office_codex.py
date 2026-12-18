@@ -102,6 +102,48 @@ class NativeObserverTests(unittest.TestCase):
         result = self.read()
         self.assertEqual([item["state"] for item in result["events"]], ["working", "done"])
 
+    def test_tracking_through_large_append_split_completion_and_replacement(self):
+        def lead():
+            return self.read()["agents"][0]["state"]
+
+        self.assertEqual(lead(), "working")
+        complete = event("task_complete", 8)
+        with self.main.open("ab") as stream:
+            stream.write(b"padding" + b"x" * (9*1024*1024) + b"\n" + event("progress", 7) + complete[:-6])
+        self.assertEqual(lead(), "working")
+        with self.main.open("ab") as stream:
+            stream.write(complete[-6:])
+        self.assertEqual(lead(), "idle")
+        with self.main.open("ab") as stream:
+            stream.write(event("task_started", 10))
+        self.assertEqual(lead(), "working")
+        self.main.write_bytes(event("turn_aborted", 11))
+        self.assertEqual(lead(), "stopped")
+        self.main.write_bytes(event("progress", 12) * 4)
+        self.assertEqual(lead(), "unknown")
+
+    def test_larger_rewrite_with_same_edges_does_not_reuse_an_open_turn(self):
+        padding = event("other") * 20
+        self.main.write_bytes(padding + event("task_started") + padding)
+        self.assertEqual(self.read()["agents"][0]["state"], "working")
+        self.main.write_bytes(padding + event("turn_aborted") + padding + event("progress", 7))
+        self.assertEqual(self.read()["agents"][0]["state"], "stopped")
+
+    def test_cross_block_marker_and_small_append_do_not_rescan_history(self):
+        from agentbase import office_codex
+
+        self.main.write_bytes(event("task_started") + event("progress", 1) * 500)
+        with patch.object(office_codex, "_BLOCK", 61):
+            self.assertEqual(self.read()["agents"][0]["state"], "working")
+        with self.main.open("ab") as stream:
+            stream.write(event("task_complete", 3))
+        with patch.object(office_codex, "_read_at", wraps=office_codex._read_at) as reads:
+            self.assertEqual(self.read()["agents"][0]["state"], "idle")
+            self.assertLess(sum(call.args[2] for call in reads.call_args_list), 8192)
+            reads.reset_mock()
+            self.assertEqual(self.read()["agents"][0]["state"], "idle")
+            reads.assert_not_called()
+
     def test_realistic_sequence_grows_to_ten_shrinks_and_resumes_without_duplicates(self):
         observer = CodexTree(self.root)
         with patch("agentbase.office_codex.time.monotonic", side_effect=range(10)):

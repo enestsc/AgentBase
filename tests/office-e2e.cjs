@@ -35,7 +35,7 @@ async function check(){
     async function load(value){
       fixture.stdin.write(JSON.stringify(value)+"\n");
       assert.equal((await lines.next()).value,"ready");
-      await total(({mixed:12,pair:2,handoff:1})[value]??value);
+      await total(({mixed:12,pair:2,handoff:1,"long-turn":2})[value]??value);
     }
     async function settle(){
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -117,6 +117,10 @@ async function check(){
     await select("#updates").waitFor({state:"hidden"});
     await select("#tree .chat").click();
     await capture("idle",0);
+    await load("long-turn");
+    assert.equal(await select(".tag.leader").count(),1);
+    assert.equal(await select(".tag.child").count(),1);
+    await capture("long-turn",2);
     for(const n of [1,4,5,10,4,1,0,10]){
       await load(n);
       assert.equal(await select("#tree .worker:not(.disclosure)").count(),n);

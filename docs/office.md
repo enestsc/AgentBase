@@ -53,7 +53,7 @@ An open Codex turn or recent Claude Code event with no observed end counts as
 activity until five minutes of silence. A worker may be waiting for approval.
 Provider formats can change. A missing source does not disable the other.
 
-Office uses the local Codex state index and up to 8 MiB from the end of each
+Office uses the local Codex state index and the latest turn markers from each
 session file, plus up to 512 KiB from each Claude Code log under its projects
 directory. Parent sessions determine project ownership. Known `.workspace`
 and `.claude/worktrees` subdirectories collapse into their containing project.
@@ -115,11 +115,15 @@ the open turn can describe it without changing its observed state. Resend the
 label on recall. File names in this view come from manual reports.
 
 This mode depends on private Codex formats. It opens `state_5.sqlite` under
-`CODEX_HOME` (default `~/.codex`) read-only and scans up to the last 8 MiB of
-each matching session file locally for event markers. Session text never
-enters the dashboard or Office log. Missing markers, incompatible formats or
-unavailable data can yield unknown state, including a long turn whose start
-fell outside the 8 MiB window. The all-projects view reads local Claude Code
+`CODEX_HOME` (default `~/.codex`) read-only. The first read searches backwards
+in 256 KiB blocks for the latest turn marker, even beyond 8 MiB. Without a
+marker this can reach the beginning of the file. Single record validation
+is limited to 8 MiB. The in-memory cache tracks file identity, size and
+modification time. On growth it checks the edges and last marker before
+resuming at the last complete line. Partial records wait for a newline.
+Session text never enters the dashboard or Office log. A heartbeat alone
+cannot start a turn. Missing markers, incompatible formats or unavailable
+data can yield unknown state. The all-projects view reads local Claude Code
 logs without hooks. Hooks can optionally report to the project office.
 
 ## Send your first signal

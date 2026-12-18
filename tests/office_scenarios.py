@@ -42,11 +42,15 @@ def _team(count, history):
         yield f"-past-{i}", role, False
 
 
-def _codex(db, home, cwd, session, title, suffix, role, working, at):
+def _codex(db, home, cwd, session, title, suffix, role, working, at, *, long_turn=False):
     tid = session + suffix
     path = home / "sessions" / f"rollout-{tid}.jsonl"
     rows = [{"timestamp": _stamp(at - 10), "type": "event_msg", "payload": {"type": "task_started"}}]
     if working:
+        if long_turn:
+            rows[0]["timestamp"] = _stamp(at - 900)
+            rows.extend([{"timestamp": _stamp(at - 350), "type": "response_item",
+                          "payload": {"type": "message", "content": "x" * (1024 * 1024)}}] * 13)
         tool = {"Arayüz": "apply_patch", "Sunucu": "read_file", "Mimar": "update_plan",
                 "Tasarım": "view_image", "Güvenlik": "web_search"}.get(role, "exec_command")
         rows.append({"timestamp": _stamp(at), "type": "response_item",
@@ -88,7 +92,7 @@ def scenarios(hub=None):
         def load(value):
             if value == "mixed":
                 teams = _MIXED
-            elif value == "handoff":
+            elif value in ("handoff", "long-turn"):
                 teams = (("Atlas", "codex", "map", "Harita görünümü", 2),)
             elif value == "pair":
                 teams = (("AtlasDemo", "codex", "map", "Harita görünümü", 1),
@@ -96,7 +100,7 @@ def scenarios(hub=None):
             elif type(value) is int and 0 <= value <= 120:
                 teams = (("Atlas", "codex", "map", "Harita görünümü", value),)
             else:
-                raise ValueError("Expected 'pair', 'mixed', 'handoff' or an integer from 0 to 120")
+                raise ValueError("Expected 'pair', 'mixed', 'handoff', 'long-turn' or an integer from 0 to 120")
 
             # Publish only complete generations. Keep old files valid for in-flight readers.
             generation = root / str(next(generations))
@@ -117,7 +121,8 @@ def scenarios(hub=None):
                             working = False
                         at = now - offset - (0 if working else 60)
                         if provider == "codex":
-                            _codex(db, codex, root / project, session, title, suffix, role, working, at)
+                            _codex(db, codex, root / project, session, title, suffix, role, working, at,
+                                   long_turn=value == "long-turn")
                         else:
                             _claude(claude, root / project, session, title, suffix, working, at)
             with hub.lock if hub is not None else nullcontext():

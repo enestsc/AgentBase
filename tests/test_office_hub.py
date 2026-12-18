@@ -64,6 +64,42 @@ class AllProjectsTests(unittest.TestCase):
     def read(self):
         return snapshot(self.home, OfficeHub())
 
+    def test_cold_start_finds_lead_and_worker_beyond_eight_mib(self):
+        self.add_codex("Atlas", "lead", at=NOW-700)
+        self.add_codex("Atlas", "worker", parent="lead", at=NOW-600)
+        for tid in ("lead", "worker"):
+            with (self.codex / f"sessions/rollout-{tid}.jsonl").open("ab") as stream:
+                for _ in range(14):
+                    stream.write(line({"timestamp": stamp(NOW-400), "type": "response_item",
+                                       "payload": {"type": "message", "content": "x"*(1024*1024)}}))
+                stream.write(line({"timestamp": stamp(NOW-2), "type": "response_item", "payload": {
+                    "type": "function_call", "name": "apply_patch", "arguments": "secret-argument"}}))
+                stream.write(line({"timestamp": stamp(NOW), "type": "token_usage_record", "payload": {}}))
+        rows = self.read()["agents"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({(a["primary"], a["state"], a["stale"]) for a in rows},
+                         {(True, "working", False), (False, "working", False)})
+        self.assertEqual({a["activity"] for a in rows}, {"edit"})
+        self.assertEqual({a["last"] for a in rows}, {NOW})
+        self.assertEqual(len({a["group"] for a in rows}), 1)
+        self.assertNotIn("secret-", json.dumps(rows))
+        with patch("agentbase.office_hub.time.time", return_value=NOW + 300):
+            self.assertTrue(all(a["stale"] and "activity" not in a for a in self.read()["agents"]))
+
+    def test_long_history_cannot_revive_closed_or_invalid_turns(self):
+        for i, kind in enumerate(("task_complete", "turn_aborted", "broken", "absent")):
+            self.add_codex(f"P{i}", kind, at=NOW-800)
+            path = self.codex / f"sessions/rollout-{kind}.jsonl"
+            with path.open("wb" if kind == "absent" else "ab") as stream:
+                if kind != "absent":
+                    marker = line({"timestamp": stamp(NOW-600), "type": "event_msg",
+                                   "payload": {"type": "task_complete" if kind == "broken" else kind}})
+                    stream.write(marker[:-3]+b"\n" if kind == "broken" else marker)
+                stream.write(b"x" * (9*1024*1024) + b"\n")
+                stream.write(line({"timestamp": stamp(NOW), "type": "token_usage_record", "payload": {}}))
+        rows = self.read()["agents"]
+        self.assertEqual([a["state"] for a in rows], ["done", "stopped", "unknown", "unknown"])
+
     def test_last_action_is_per_worker_allowlisted_and_resets_on_next_turn(self):
         self.add_codex("Atlas", "lead")
         self.add_codex("Atlas", "worker", parent="lead")

@@ -8,7 +8,6 @@ import re
 import sqlite3
 import threading
 import time
-from collections import deque
 from contextlib import closing
 from datetime import datetime
 from functools import lru_cache
@@ -27,7 +26,10 @@ _TOOLS = {
     "view_image": "image", "web_search": "web", "update_plan": "plan", "read_file": "read",
 }
 _STATES = {b"task_started": "working", b"task_complete": "done", b"turn_aborted": "stopped"}
-_LIMIT = 8 * 1024 * 1024
+_BLOCK = 256 * 1024
+_MAX_RECORD = 8 * 1024 * 1024
+_HISTORY = 8 * 1024 * 1024
+_EMPTY = ((), 0, None)
 _TREE = """
 WITH RECURSIVE family(id) AS (
   SELECT id FROM threads WHERE id=? AND matches_project(cwd)
@@ -50,13 +52,12 @@ def _seconds(raw: bytes) -> int:
     return int(datetime.fromisoformat(raw.decode("ascii")).timestamp())
 
 
-def _payload(data, match, end):
+def _payload(data, match):
     """Validate complete envelopes before a prefix can affect turn state or freshness."""
-    stop = data.find(b"\n", match.end(), end + 1)
-    if stop < 0:
+    if not data.endswith(b"\n"):
         return None
     try:
-        record = json.loads(data[match.start():stop])
+        record = json.loads(data)
         if record["timestamp"] != match[1].decode("ascii") or not isinstance(record["type"], str) or not record["type"]:
             return None
         if match.re == _TURN and record["type"] != "event_msg":
@@ -69,17 +70,12 @@ def _payload(data, match, end):
         return None
 
 
-def _activity(data, start, end):
+def _activity(data, call):
     # Do not inspect commands, tool arguments or message text to infer intent.
-    calls = deque(_CALL.finditer(data, start, end), maxlen=1)
-    if not calls:
-        return None
-    call = calls[0]
-    stop = data.find(b"\n", call.end(), end + 1)
-    if stop == -1 or stop - call.start() > 512 * 1024:
+    if len(data) > 512 * 1024:
         return None
     try:
-        payload = _payload(data, call, end)
+        payload = _payload(data, call)
         if not payload:
             return None
         name = payload.get("name")
@@ -101,30 +97,110 @@ def _activity(data, start, end):
         return None
 
 
+def _read_at(stream, offset, count):
+    stream.seek(offset)
+    data = stream.read(count)
+    if len(data) != count:
+        raise OSError("Rollout changed while reading")
+    return data
+
+
+def _records(stream, start, size):
+    """Walk complete JSONL rows backwards, including rows split across blocks."""
+    right, end = size, None
+    while right > start:
+        left = max(start, right - _BLOCK)
+        block = _read_at(stream, left, right - left)
+        cursor = len(block)
+        while cursor >= 0:
+            newline = block.rfind(b"\n", 0, cursor)
+            if newline < 0 and left > start:
+                break
+            offset = left + newline + 1
+            if end is not None:
+                length = end - offset
+                if end <= right:
+                    data = block[newline + 1:end - left]
+                else:
+                    # An oversized row can invalidate a marker, never prove one.
+                    data = _read_at(stream, offset, length if length <= _MAX_RECORD else 256)
+                yield offset, end, data
+            end = offset
+            cursor = newline
+        right = left
+
+
+def _scan(stream, start, size, previous, anchor):
+    turns, observed, activity = previous
+    recent = []
+    boundary = start
+    found_call = False
+    for offset, end, data in _records(stream, start, size):
+        if boundary == start:
+            boundary = end
+            last = _EVENT.match(data)
+            if last and _payload(data, last) is not None:
+                observed = _seconds(last[1])
+        # Limit optional history, never the search for the latest lifecycle event.
+        if recent and size - offset > _HISTORY:
+            break
+        if marker := _TURN.match(data):
+            if not recent:
+                anchor = offset
+            payload = _payload(data, marker)
+            if not payload or payload.get("type") != marker[2].decode("ascii"):
+                turns = ()
+                break
+            recent.append((_STATES[marker[2]], _seconds(marker[1])))
+            if len(recent) == 4 or size - offset >= _HISTORY:
+                break
+        elif not recent and not found_call and (call := _CALL.match(data)):
+            found_call = True
+            activity = _activity(data, call)
+    if recent and not found_call:
+        activity = None
+    turns = (turns + tuple(reversed(recent)))[-4:]
+    if not turns or turns[-1][0] != "working":
+        activity = None
+    return boundary, anchor, (turns, max(observed, activity[1] if activity else 0), activity)
+
+
+def _guard(stream, end, anchor):
+    # Check the last lifecycle header as well as both edges after a possible rewrite.
+    length = min(end, 1024)
+    marker = _read_at(stream, anchor, min(256, end - anchor)) if anchor is not None else b""
+    return digest(_read_at(stream, 0, length) + _read_at(stream, end - length, length) + marker)
+
+
+class _Cursor:
+    """One in-memory summary per file. Revisit partial rows after the next append."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.size = self.modified = self.end = 0
+        self.guard = None
+        self.anchor = None
+        self.summary = _EMPTY
+
+    def read(self, path, size, modified):
+        with self.lock:
+            if (size, modified) == (self.size, self.modified):
+                return self.summary
+            with path.open("rb") as stream:
+                if size > self.size and self.end and _guard(stream, self.end, self.anchor) == self.guard:
+                    end, anchor, summary = _scan(stream, self.end, size, self.summary, self.anchor)
+                else:
+                    end, anchor, summary = _scan(stream, 0, size, _EMPTY, None)
+                guard = _guard(stream, end, anchor)
+            self.size, self.modified = size, modified
+            self.anchor = anchor
+            self.end, self.guard, self.summary = end, guard, summary
+            return summary
+
+
 @lru_cache(maxsize=256)
-def _markers(path: Path, size: int, modified: int):
-    # Cache only lifecycle markers and a fixed category. Skip incomplete boundary records.
-    with path.open("rb") as stream:
-        offset = max(0, size - _LIMIT)
-        stream.seek(offset)
-        data = stream.read(size - offset)
-    start = data.find(b"\n") + 1 if offset else 0
-    end = data.rfind(b"\n")
-    if end <= start:
-        return (), 0, None
-    markers = []
-    for marker in deque(_TURN.finditer(data, start, end), maxlen=4):
-        payload = _payload(data, marker, end)
-        if not payload or payload.get("type") != marker[2].decode("ascii"):
-            markers.clear()
-        else:
-            markers.append(marker)
-    turns = tuple((_STATES[m[2]], _seconds(m[1])) for m in markers)
-    last = next(_EVENT.finditer(data, data.rfind(b"\n", 0, end) + 1, end), None)
-    activity = _activity(data, markers[-1].end(), end) if turns and turns[-1][0] == "working" else None
-    # New provider envelopes (e.g. token_usage_record) can refresh, never start, a turn.
-    observed = _seconds(last[1]) if last and _payload(data, last, end) else 0
-    return turns, max(observed, activity[1] if activity else 0), activity
+def _cursor(path, device, inode):
+    return _Cursor()
 
 
 def _local_path(value: str) -> Path:
@@ -145,7 +221,7 @@ def _read_turns(home: Path, path: str, thread: str):
         if not file.is_file():
             return (), 0, None
         info = file.stat()
-        return _markers(file, info.st_size, info.st_mtime_ns)
+        return _cursor(file, info.st_dev, info.st_ino).read(file, info.st_size, info.st_mtime_ns)
     except (OSError, ValueError, TypeError, OverflowError, RuntimeError):
         return (), 0, None
 

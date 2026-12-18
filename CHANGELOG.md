@@ -14,6 +14,7 @@
 - `ROADMAP.md`: tamamlanan aşamalar ve kalan işlerin güncel durumu.
 
 ### Fixed
+- Canlı ofis artık başlangıcı son 8 MiB dışında kalan Codex turlarında ana ve alt ajanların durumunu koruyor.
 - Claude çalışma alt klasörleri ve Codex alt ajanları için proje gruplaması düzeltildi.
 - İçe aktarılan görevlerde hazır kanıt reddedilir. Tamamlanma geçişi yeni `--evidence` ister.
 - Görev planı, 4 MB okuma sınırını aşacaksa kaydedilmez. CLI çıktısı Windows borularında UTF-8 kullanır.
