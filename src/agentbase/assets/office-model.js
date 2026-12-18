@@ -26,22 +26,34 @@ const OfficeModel = (() => {
     const n=Math.max(rows.length,aspect<1.8?4:2);
     const columns=tall?1:plan.columns;
     const levels=Math.ceil(n/columns);
-    const scale=tall?Math.min(1.45,6/levels):plan.scale;
+    const base=tall?Math.min(1.45,6/levels):plan.scale;
     // Odd grids need an aisle below the center desk for the cat.
     const aisle=columns%2?28:0;
-    const minHeight=86+(levels*92+18)*scale+aisle;
-    const area=Math.ceil(Math.max(minHeight,(tall?346:480)/aspect));
-    const sceneHeight=Math.ceil(area*height/available);
-    const sceneWidth=Math.round(sceneHeight*width/height);
+    const minHeight=86+(levels*92+18)*base+aisle;
+    // Keep the same camera for one or two desk rows. Additional horizontal
+    // space reveals the rest of the skyline instead of zooming into two desks.
+    const camera=tall?0:Math.min(540,Math.max(Math.min(288,available*2/3),available/2));
+    const area=Math.max(minHeight,(tall?346:480)/aspect,camera);
+    const sceneHeight=area*height/available;
+    const sceneWidth=area*aspect;
     const padding=(sceneWidth-480)/2;
-    const span=tall?0:Math.min(520,sceneWidth-52);
+    const span=tall?0:Math.min(260*columns,sceneWidth-52);
+    const scale=tall?base:Math.min(1,span/(210*columns),(area-86-aisle)/(levels*92+18));
     const stride=(area-86-20*scale-aisle)/levels;
     const positions=Array.from({length:n},(_,i)=>[
       240+((i%columns+.5)/columns-.5)*span,
       86+stride*(Math.floor(i/columns)+.5)-14*scale
     ]);
     const rug=sceneHeight-(aisle||paged?12:34);
-    return {...plan,columns,positions,scale,height:sceneHeight,width:sceneWidth,padding,rug};
+    const margin=padding+positions[0][0]-86*scale;
+    const lounge=!tall&&area>=266&&margin>=164?{offset:(sceneWidth-margin)/2,y:(area+86)/2}:null;
+    return {...plan,columns,positions,scale,height:sceneHeight,width:sceneWidth,padding,rug,lounge};
+  }
+  // Size the drawing buffer in physical pixels. Bound memory on very large
+  // monitors independently of the virtual room size and the number of agents.
+  function raster(width,height,dpr=1){
+    const ratio=Math.min(dpr,8192/Math.max(width,height),Math.sqrt(10000000/(width*height)));
+    return {width:Math.max(1,Math.round(width*ratio)),height:Math.max(1,Math.round(height*ratio))};
   }
   const fold = text => text.normalize("NFD").replace(/\p{Mark}/gu,"").toLowerCase().replaceAll("ı","i");
   function search(rows, text) {
@@ -114,6 +126,6 @@ const OfficeModel = (() => {
     const start=Math.floor(index/limit)*limit;
     return {start,limit,rows:rows.slice(start,start+limit)};
   }
-  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,agentLabel,fit};
+  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,agentLabel,fit,raster};
 })();
 if(typeof module!=="undefined")module.exports=OfficeModel;

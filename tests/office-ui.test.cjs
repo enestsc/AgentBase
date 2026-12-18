@@ -115,6 +115,26 @@ test("dense rooms have reachable seats without scrolling the page",()=>{
   assert.equal(desks(workers.slice(0,10),1000,550,null).rows.length,10);
   assert.equal(desks(workers.slice(0,4),370,210,null).rows.length,4);
 });
+test("sparse offices extend the view without enlarging desks on wide displays",()=>{
+  const {fit}=require("../src/agentbase/assets/office-model.js");
+  for(const width of [1440,1893,2560,3440]){
+    const layouts=[0,1,2,3,4].map(n=>fit(workers.slice(0,n),null,width,687));
+    const zoom=layouts.map(f=>f.scale*width/f.width);
+    assert.ok(zoom.every(z=>z<=2.01),String(zoom));
+    assert.ok(Math.max(...zoom)-Math.min(...zoom)<.01);
+    assert.ok(layouts[0].padding>0);
+    if(width===1893)assert.ok(layouts.every(f=>f.lounge));
+  }
+});
+test("the drawing buffer follows real display pixels and stays bounded on large screens",()=>{
+  const {raster}=require("../src/agentbase/assets/office-model.js");
+  for(const dpr of [1,1.25,1.5,2]){
+    assert.deepEqual(raster(1893,687,dpr),{width:Math.round(1893*dpr),height:Math.round(687*dpr)});
+  }
+  const large=raster(7680,4320,2);
+  assert.ok(large.width<=8192&&large.width*large.height<=10010000);
+  assert.ok(Math.abs(large.width/large.height-16/9)<.001);
+});
 test("all visible agents and nameplates fit inside wide, narrow and full screen floors",()=>{
   const {desks,fit}=require("../src/agentbase/assets/office-model.js");
   for(const [width,height] of [[320,205],[390,288],[390,844],[1000,420],[1366,768],[1895,900],[740,147]]){
@@ -125,6 +145,7 @@ test("all visible agents and nameplates fit inside wide, narrow and full screen 
       assert.ok(f.positions.length>=page.rows.length);
       assert.ok(Math.abs(f.width-f.height*width/height)<=1);
       for(const [x,y] of f.positions){
+        if(f.lounge)assert.ok(Math.abs(x-240)+86*f.scale<=f.lounge.offset-62);
         assert.ok(x+f.padding>=86*f.scale&&x+f.padding<=f.width-86*f.scale);
         assert.ok(y-25*f.scale>=80&&y+56*f.scale<=f.height);
         const below=height*(1-(y+42*f.scale)/f.height);
