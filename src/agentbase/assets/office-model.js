@@ -127,7 +127,17 @@ const OfficeModel = (() => {
     const groups=sessions.filter(s=>inScope(s,view));
     const team=teamFor(groups,online);
     const leads=team.filter(a=>a.primary).length;
-    return {groups,team,leads,helpers:team.length-leads};
+    // A finished main agent can still own running children. Keep its label
+    // distinct without allocating it a desk or including it in the live count.
+    const overview=!view.project&&!view.provider&&!view.session;
+    const roots=groups.filter(s=>s.working&&s.primary).map(s=>s.primary);
+    const owners=new Map();
+    for(const s of groups){
+      if(!s.working||!online)continue;
+      const owner={primary:s.primary,label:s.primary?mainDesk(s.primary,roots,overview):""};
+      for(const a of s.rows)if(active(a,online))owners.set(a,owner);
+    }
+    return {groups,team,leads,helpers:team.length-leads,owners};
   }
   function agentLabel(a,session){
     if(a.primary)return "Ana ajan";

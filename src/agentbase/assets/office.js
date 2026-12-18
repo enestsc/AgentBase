@@ -316,6 +316,7 @@ for(const el of document.querySelectorAll("[data-icon]"))el.prepend(glyph(el.dat
 for(const id of ["browse","session","past"])$(id).append(glyph("right"));
 const defaultInfo=$("info").textContent;
 let sessions=[],members=[],view={},folded=new Set(),pageState,showAway=false;
+let owners=new Map(),selectedOwner;
 const mobile=matchMedia("(max-width: 840px)");
 const world=stage.closest(".world");
 const groupOf=a=>sessions.find(s=>s.rows.includes(a));
@@ -323,15 +324,14 @@ const providerName=id=>id==="codex"?"Codex":"Claude";
 const sessionTitle=s=>s.name==="Oturum"?"Oturum · "+recentTime(s.last):s.name;
 const memberName=a=>a.primary||a.role==="Subagent"||!a.role?OfficeModel.agentLabel(a,groupOf(a)):title(a);
 const projectDesk=a=>a.primary&&!!a.projectName&&!!data.hub&&!view.project&&!view.provider&&!view.session;
+const childDesk=a=>!a.primary&&(a.source==="recent"||a.source==="native");
+const sameTeam=a=>!!selectedOwner&&owners.get(a)===selectedOwner;
 function deskName(a){
-  if(!a.primary){
-    const label=memberName(a);
-    const matches=members.filter(b=>!b.primary&&memberName(b)===label);
-    if(matches.length===1)return label;
-    if(a.projectName&&matches.every(b=>b===a||b.projectId!==a.projectId))return label+" · "+a.projectName;
-    return label+" #"+(matches.map(key).sort().indexOf(key(a))+1);
-  }
-  return OfficeModel.mainDesk(a,members,projectDesk(a));
+  if(a.primary)return owners.get(a).label;
+  const label=memberName(a);
+  const peers=childDesk(a)?groupOf(a).rows:members;
+  const matches=peers.filter(b=>!b.primary&&active(b)&&memberName(b)===label);
+  return matches.length>1?label+" #"+(matches.map(key).sort().indexOf(key(a))+1):label;
 }
 function button(label,cls,action,pressed){
   const b=element("button",null,cls);
@@ -450,7 +450,8 @@ function renderTree(){
         if(!byAgent&&!OfficeModel.inScope(s,view))continue;
         rosterRows(s,current||byAgent,(a,fold)=>{
           if(fold){add(fold,"away"+s.identity);return}
-          const agent=button(memberName(a),"worker",()=>inspectAgent(s,a),current&&selected===key(a));
+          const agent=button(memberName(a),"worker",()=>inspectAgent(s,a),selected===key(a));
+          agent.classList.toggle("related",sameTeam(a));
           agent.prepend(glyph(a.primary?"crown":"bot"));
           agent.title=[memberName(a),status(a),lastAction(a),active(a)?"Masaya odaklan":"Geçmişi göster"].filter(Boolean).join(" · ");
           agent.dataset.tone=tone(a);agent.append(element("small",activityLabel(a)||status(a)));add(agent,key(a));
@@ -526,15 +527,29 @@ function fitFloor(){
     const [x,y]=floor.positions[i];
     const label=deskName(a);
     const overview=projectDesk(a);
+    const child=childDesk(a),owner=owners.get(a);
     const b=button(overview?a.projectName:label,"tag",()=>choose(a),key(a)===selected);
     if(overview){
       b.dataset.provider=a.provider;
       b.append(element("span",label.slice(a.projectName.length),"service"));
     }
+    if(a.primary||child){
+      const color=owner.primary&&active(owner.primary)?agentColor(owner.primary):"#b1b7d0";
+      b.style.setProperty("--team",color);
+      b.classList.toggle("related",sameTeam(a)&&key(a)!==selected);
+      if(a.primary){
+        b.classList.add("leader");b.prepend(glyph("crown"));
+      }else{
+        b.classList.add("child");
+        b.append(element("span",owner.label||[a.projectName,provider(a)].filter(Boolean).join(" · "),"owner-name"));
+      }
+    }
     b.dataset.tone=tone(a);b.dataset.key=key(a);
-    b.title=[label,overview?memberName(a):a.primary?"":provider(a),status(a),lastAction(a),overview?"":a.projectName,groupOf(a)?.name].filter(Boolean).join(" · ");
+    const context=child?"Alt ajan":overview?memberName(a):a.primary?"":provider(a);
+    const parent=child?(owner.primary?"Bağlı olduğu ana ajan — "+owner.label:"Ana ajan kaydı yok"):"";
+    b.title=[label,context,status(a),lastAction(a),overview?"":a.projectName,groupOf(a)?.name,parent].filter(Boolean).join(" · ");
     b.setAttribute("aria-label",b.title);
-    const fraction=Math.min(.86,166*floor.scale/floor.width);
+    const fraction=Math.min(.86,(width<380?188:166)*floor.scale/floor.width);
     b.style.width=fraction*100+"%";
     b.classList.toggle("compact",fraction*width<170);
     b.style.left=(x+floor.padding)/floor.width*100+"%";b.style.top=(y+42*floor.scale)/floor.height*100+"%";
@@ -614,10 +629,12 @@ function render(){
   const hub=!!data.hub,native=!!data.native,live=data.native;
   const all=dataRows();
   sessions=OfficeModel.sessions(all);
-  const {groups,team:working,leads,helpers}=OfficeModel.scope(sessions,view,online);
+  const {groups,team:working,leads,helpers,owners:affiliations}=OfficeModel.scope(sessions,view,online);
   const subset=groups.flatMap(s=>s.rows);
-  members=working;
+  members=working;owners=affiliations;
   if(!members.some(a=>key(a)===selected))selected=members.length?key(members[0]):null;
+  const a=members.find(r=>key(r)===selected);
+  selectedOwner=owners.get(a);
   const group=groups[0];
   const source=view.provider?providerName(view.provider):"";
   const headline=view.session?(group?sessionTitle(group):"Oturum sona erdi"):
@@ -642,11 +659,11 @@ function render(){
   }
   palette=OfficeModel.palette(members,palette,colors.length);
   renderTree();renderRecent(groups);renderRoles();fitFloor();
-  const a=members.find(r=>key(r)===selected);
   const action=a&&lastAction(a);
   const overview=a&&projectDesk(a);
+  const child=a&&childDesk(a),lead=selectedOwner?.primary;
   const actor=a&&(overview||groups.length>1?deskName(a):memberName(a));
-  $("spotlight").textContent=a?[actor,activityLabel(a),overview?"":a.projectName].filter(Boolean).join(" · "):"";
+  $("spotlight").textContent=a?[actor,child?selectedOwner.label:"",activityLabel(a),overview||child?"":a.projectName].filter(Boolean).join(" · "):"";
   $("activity").hidden=!a;
   $("actor").textContent=a?actor+" · Son işlem":"";
   $("operation").textContent=action?activityLabel(a):a?.task?"Görev bildirimi":"İşlem bilgisi yok";
@@ -665,8 +682,10 @@ function render(){
     view.session&&!workerCount?"Bu oturumda alt ajan kaydı yok.":
     workerCount?"Önceki ajanların durumlarını geçmişten inceleyebilirsin.":"Ajanlar çalışmaya başladığında burada görünür.";
   $("focus").textContent=actor||msg;
-  $("signal").textContent=a?[overview?memberName(a):a.primary&&groups.length>1?"":provider(a),status(a),recentTime(a.last||a.at)].filter(Boolean).join(" · "):"";
-  $("assignment").textContent=a?(hub?(overview?"":a.projectName+" › ")+sessionTitle(groupOf(a))+(a.task?" · "+a.task:""):summary(a)):details;
+  const role=child?"Alt ajan":overview?"Ana ajan":a?.primary&&groups.length>1?"":a&&provider(a);
+  $("signal").textContent=a?[role,status(a),recentTime(a.last||a.at)].filter(Boolean).join(" · "):"";
+  const trail=a&&hub?[overview?"":a.projectName,overview?"":provider(a),sessionTitle(groupOf(a))].filter(Boolean).join(" › "):"";
+  $("assignment").textContent=a?(hub?trail+(a.task?" · "+a.task:""):summary(a)):details;
   $("assignment").title=$("assignment").textContent;
   if(action){
     $("assignment").prepend(element("span",action,"compact-action"));
@@ -674,6 +693,16 @@ function render(){
   }
   $("session").hidden=!a||!hub||!!view.session;
   $("session").onclick=()=>selectSession(groupOf(a),a);
+  const jump=$("lead");
+  jump.hidden=!child;
+  if(child){
+    const live=lead&&active(lead);
+    const caption=live?"Ana ajana git":lead?"Ana ajan · "+status(lead):"Ana ajan kaydı yok";
+    jump.replaceChildren(glyph("crown"),element("span",caption));
+    jump.title=[caption,selectedOwner.label,trail].filter(Boolean).join(" · ");
+    jump.disabled=!lead;
+    jump.onclick=lead?()=>live?choose(lead):showWorkers(lead):null;
+  }else jump.onclick=null;
   $("past").hidden=!workerCount||!$("session").hidden||workerCount===members.length;
   $("past").onclick=()=>showWorkers();
   const matches=row=>!view.session&&!view.provider||subset.some(s=>key(s)===key(row)||s.group&&s.group===row.group);

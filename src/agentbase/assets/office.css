@@ -79,6 +79,8 @@ h2{font-size:17px;letter-spacing:-.25px}
 .worker .glyph{width:16px;color:var(--state)}
 .worker .crown{color:var(--gold);fill:color-mix(in srgb,var(--gold) 18%,transparent)}
 .worker[data-tone=live] small{color:var(--mint)}
+#tree .worker.related{background:color-mix(in srgb,var(--mint) 7%,transparent)}
+#tree .worker.related[aria-pressed=true]{background:var(--active)}
 .disclosure .glyph{color:var(--muted);transition:transform .16s ease-out}
 .disclosure[aria-expanded=true] .glyph{transform:rotate(90deg)}
 #tree .disclosure,#recent .disclosure{color:var(--muted);font-weight:500}
@@ -129,6 +131,17 @@ canvas{image-rendering:pixelated}
 .tag.compact{font-size:clamp(11px,1.2cqw,12px);gap:4px;padding-inline:3px}
 .tag .service{flex:none;font-size:max(11px,.92em);font-weight:550;color:#aed3ff}
 .tag[data-provider=claude] .service{color:#ffc19c}
+.tag.leader:before,.tag.child:before{display:none}
+.tag.leader .crown{color:var(--team);width:15px;height:15px;fill:color-mix(in srgb,var(--team) 22%,transparent)}
+.tag.child{flex-direction:column;gap:1px;height:clamp(30px,3.7cqw,42px);line-height:1.1}
+.tag.child span{max-width:100%}
+.tag .owner-name{color:var(--team);font-size:clamp(11px,1.1cqw,12px);font-weight:500}
+.tag .owner-name:before{content:"↳ ";font-weight:700}
+.tag.related{border-color:var(--team);box-shadow:inset 0 -2px 0 var(--team),0 3px 0 #17122c}
+@container (height < 200px){
+  .tag.child{height:clamp(16px,11cqh,21px)}
+  .tag .owner-name{display:none}
+}
 .entry .last-action{grid-column:2;color:var(--mint)}
 #cat{position:absolute;left:50%;transform:translate(-50%,50%);min-height:24px;min-width:32px;background:none;border:none;padding:0}
 #cat:after{content:"♥";position:absolute;top:-40%;color:#ff91af;opacity:0;font-size:clamp(14px,3cqw,28px)}
@@ -139,6 +152,11 @@ canvas{image-rendering:pixelated}
 #pager button{min-height:30px;width:30px;height:30px}
 .dock{background:var(--surface);padding:12px var(--gap);border-top:1px solid var(--line)}
 .details{gap:12px;min-height:48px}
+.destinations{display:flex;align-items:center;gap:4px}
+.destinations:not(:has(button:not([hidden]))){display:none}
+#lead{color:var(--mint);background:color-mix(in srgb,var(--mint) 8%,transparent)}
+#lead:hover{background:color-mix(in srgb,var(--mint) 15%,transparent)}
+#lead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .description{flex:1;min-width:0}
 #vacant,#portrait{display:grid;place-items:center;flex:none;width:42px;height:42px;background:var(--raised);border-radius:12px;color:var(--accent)}
 #portrait{background:#191a36}
@@ -169,6 +187,8 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 .entry span{color:var(--sub)}
 @media(max-width:1050px){#showLog span,#showRoles span,#project{display:none}.nav{padding:0 10px}}
 @media(max-width:840px){
+  .destinations{flex-direction:column;gap:0;max-width:43%}
+  .destinations .link{max-width:100%;padding:0 6px;min-height:32px}
   main,.closed main{grid-template-columns:0 minmax(0,1fr)}
   aside{width:min(355px,94vw)}
   #veil{position:absolute;inset:0;z-index:3;border-radius:0}
@@ -195,6 +215,7 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
   .expanded .top:has(#breadcrumb:not([hidden])) h1{white-space:nowrap;display:block}
 }
 @media(max-width:380px) and (min-height:561px){
+  .compact-action{font-size:11px}
   body:not(.expanded) .top:has(#reset:not([hidden])){
     display:grid;grid-template-columns:33px minmax(0,1fr) auto;row-gap:3px;padding-block:8px;
     grid-template-areas:"back trail trail" "back title title" "stats stats tools"
@@ -207,6 +228,7 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
   .actions{grid-area:tools}
 }
 @media(max-width:840px) and (min-height:600px) and (orientation:portrait){
+  #assignment{-webkit-line-clamp:3}
   #office{grid-template-rows:auto min(74vw,47dvh) auto minmax(0,1fr)}
   #recent{display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--line);padding:8px 12px}
   #recent h2{font-size:15px}#browse{margin-left:auto}

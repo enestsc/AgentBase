@@ -24,6 +24,29 @@ test("overview names main desks by project and numbers only same-provider peers 
   assert.equal(mainDesk(root,[root],false),"Ana ajan · Codex");
   assert.equal(mainDesk(second,[root,second],false),"Ana ajan 2 · Codex");
 });
+test("ownership is tied to the precise project, provider and chat, even with duplicate role names",()=>{
+  const {sessions,scope}=require("../src/agentbase/assets/office-model.js");
+  const root={...workers[0],primary:true,projectName:"Atlas",sessionName:"Aynı başlık"};
+  const other={...root,group:"g1",id:"1"};
+  const child={...root,primary:false,id:"2",role:"Test"};
+  const sibling={...child,id:"3",group:"g1"};
+  const foreign={...child,provider:"claude"};
+  const orphan={...child,projectId:"B",projectName:"Pusula"};
+  const {owners}=scope(sessions([child,other,foreign,root,sibling,orphan]),{},true);
+  assert.equal(owners.get(child),owners.get(root));
+  assert.equal(owners.get(child).primary,root);
+  assert.equal(owners.get(child).label,"Atlas · Codex 1");
+  assert.equal(owners.get(sibling).label,"Atlas · Codex 2");
+  assert.equal(owners.get(sibling).primary,other);
+  assert.equal(owners.get(foreign).primary,undefined);
+  assert.equal(owners.get(orphan).primary,undefined);
+  const done={...root,state:"done"};
+  const live=scope(sessions([done,child,other]),{},true);
+  assert.deepEqual(live.team,[child,other]);
+  assert.equal(live.owners.get(child).primary,done);
+  assert.equal(live.owners.get(child).label,"Atlas · Codex 1");
+  assert.equal(live.owners.get(other).label,"Atlas · Codex 2");
+});
 test("roster keeps only working desks above the inactive disclosure",()=>{
   const {roster}=require("../src/agentbase/assets/office-model.js");
   const away=[{state:"idle"},{state:"done"},{state:"working",stale:true},{state:"unknown"}];

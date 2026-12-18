@@ -22,6 +22,13 @@ yazar. Aynı projede aynı sağlayıcının birden fazla ana ajanı çalışıyo
 etiketler **Atlas · Codex 1** ve **Atlas · Codex 2** şeklinde ayrılır.
 Masayı seçince altta sohbetin adını görebilirsin.
 
+Alt ajanın adının altındaki **↳** işareti, oturumun ana ajanını gösterir.
+Bir masayı seçtiğinde aynı oturumun görünür masaları vurgulanır. Alt çubukta
+proje, sağlayıcı ve sohbet adını görürsün. **Ana ajana git** düğmesi başka
+sayfada olsa da ana ajanın masasına gider. Turu bitmişse düğme son durumu
+gösterir ve geçmişteki kaydı açar. Ana ajan kaydı yoksa ofis bir eşleşme
+tahmin etmez. Bu bağ, iç içe görevlerde de oturumun ana ajanına gider.
+
 Etkin her konuşmanın çalışan ana ajanı taçlı bir masada görünür. Sohbetin adı
 başlıkta kalır. Tek başına çalışan ana ajan toplamda bir kişi sayılır. İki alt ajan
 da çalışıyorsa toplam üç olur. Ana ajanın turu biterse yalnızca çalışmaya devam

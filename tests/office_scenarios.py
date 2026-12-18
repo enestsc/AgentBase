@@ -74,8 +74,10 @@ def _claude(home, cwd, session, title, suffix, working, at):
 
 @contextmanager
 def scenarios(hub=None):
-    """Yield load(0..120) for one Codex team, 'pair' for two projects or 'mixed' for five teams.
+    """Yield load(0..120) for one Codex team or load a named multi-agent scenario.
 
+    'handoff' leaves a child active after its main agent has finished.
+    'pair' has two projects and 'mixed' has five teams across providers.
     Pass the serving OfficeHub to synchronize switches with its polling thread.
     Stop the server before leaving the context, which restores the environment.
     """
@@ -86,13 +88,15 @@ def scenarios(hub=None):
         def load(value):
             if value == "mixed":
                 teams = _MIXED
+            elif value == "handoff":
+                teams = (("Atlas", "codex", "map", "Harita görünümü", 2),)
             elif value == "pair":
                 teams = (("AtlasDemo", "codex", "map", "Harita görünümü", 1),
                          ("Pusula", "codex", "orders", "Sipariş akışı", 1))
             elif type(value) is int and 0 <= value <= 120:
                 teams = (("Atlas", "codex", "map", "Harita görünümü", value),)
             else:
-                raise ValueError("Expected 'pair', 'mixed' or an integer from 0 to 120")
+                raise ValueError("Expected 'pair', 'mixed', 'handoff' or an integer from 0 to 120")
 
             # Publish only complete generations. Keep old files valid for in-flight readers.
             generation = root / str(next(generations))
@@ -109,6 +113,8 @@ def scenarios(hub=None):
                 """)
                 for offset, (project, provider, session, title, size) in enumerate(teams):
                     for suffix, role, working in _team(size, 1 if value == "mixed" else 2):
+                        if value == "handoff" and not suffix:
+                            working = False
                         at = now - offset - (0 if working else 60)
                         if provider == "codex":
                             _codex(db, codex, root / project, session, title, suffix, role, working, at)

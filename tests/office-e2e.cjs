@@ -35,7 +35,7 @@ async function check(){
     async function load(value){
       fixture.stdin.write(JSON.stringify(value)+"\n");
       assert.equal((await lines.next()).value,"ready");
-      await total(value==="mixed"?12:value==="pair"?2:value);
+      await total(({mixed:12,pair:2,handoff:1})[value]??value);
     }
     async function settle(){
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -90,6 +90,9 @@ async function check(){
     await capture("mobile-10",10);
     await select("#next").click();
     await capture("mobile-next",10);
+    await select("#lead").click();
+    assert.ok(await select(".tag.leader[aria-pressed=true]").isVisible());
+    await select("#next").click();
     await select("#prev").click();
     await size(1440,900);
     await load(120);
@@ -107,7 +110,19 @@ async function check(){
       const tree=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect();
       return r.top>=tree.top-1&&r.bottom<=tree.bottom+1;
     }));
+    await select("#lead").click();
+    assert.equal(await select("#page").innerText(),"1–15 / 120");
+    assert.equal(await select("#focus").innerText(),"Ana ajan");
     await select("#tree .all").click();
+    await load("handoff");
+    await capture("finished-lead",1);
+    assert.equal(await select(".tag.leader").count(),0);
+    assert.equal(await select(".tag.child .owner-name").innerText(),"Atlas · Codex");
+    assert.equal(await select("#lead").innerText(),"Ana ajan · Tur bitti");
+    await select("#lead").click();
+    await select("#drawer[open]").waitFor();
+    assert.equal(await select("#log .entry:focus b").innerText(),"Ana ajan");
+    await page.keyboard.press("Escape");
     await load("pair");
     await capture("two-projects",2);
     assert.deepEqual((await select(".tag").allTextContents()).sort(),["AtlasDemo · Codex","Pusula · Codex"]);
@@ -125,6 +140,25 @@ async function check(){
       "Atlas · Claude","Atlas · Codex 1","Atlas · Codex 2","Pusula · Claude","Pusula · Codex"
     ]);
     assert.equal(await select("#tree .chat").count(),5);
+    await select(".tag.child").filter({hasText:"Arayüz"}).filter({hasText:"Atlas"}).click();
+    const parent=await select(".tag.child[aria-pressed=true] .owner-name").innerText();
+    assert.match(parent,/^Atlas · Codex [12]$/);
+    assert.equal(await select(".tag.leader.related").textContent(),parent);
+    assert.equal(await select(".tag.related").count(),2);
+    assert.equal(await select("#assignment").innerText(),"Atlas › Codex › Harita görünümü");
+    assert.match(await select("#tree .worker[aria-pressed=true]").innerText(),/Arayüz/);
+    await capture("team-links",12);
+    await select("#lead").press("Enter");
+    assert.equal(await select(".tag.leader[aria-pressed=true]").textContent(),parent);
+    assert.equal(await select(".tag.child.related").count(),2);
+    await select(".tag.child").filter({hasText:"Arayüz"}).filter({hasText:"Pusula"}).click();
+    assert.equal(await select(".tag.leader.related").textContent(),"Pusula · Codex");
+    assert.equal(await select(".tag.related").count(),1);
+    await size(390,844);
+    await capture("team-links-mobile",12);
+    await select("#lead").click();
+    assert.equal(await select(".tag.leader[aria-pressed=true]").textContent(),"Pusula · Codex");
+    await size(1440,900);
     await select("#tree .folder .group").filter({hasText:"Atlas"}).click();
     await capture("project",6);
     assert.equal(await select("h1").innerText(),"Atlas");
@@ -143,6 +177,7 @@ async function check(){
     await total(4);
     await select("#tree .worker").filter({hasText:"Dosya okuma"}).click();
     assert.equal(await select("#operation").innerText(),"Dosya okuma");
+    assert.equal(await select(".tag.leader.related").textContent(),"Ana ajan · Claude");
     await select("#sky").click();
     await capture("claude",4);
     await select("#expand").click();
@@ -153,6 +188,7 @@ async function check(){
     await select("#sky").click();
     await size(320,640);
     await capture("small",4);
+    assert.ok(await select(".tag.leader span").evaluate(s=>s.scrollWidth<=s.clientWidth+1));
     await size(768,1024);
     await capture("tablet",4);
     await size(844,390);

@@ -21,6 +21,13 @@ distinguish concurrent main agents within the same project and provider,
 such as **Atlas · Codex 1** and **Atlas · Codex 2**. Select a desk to see
 the conversation name below it.
 
+The **↳** line on a child's desk identifies the conversation's main agent.
+Select a desk to highlight teammates in view and see the project, provider
+and conversation in the bottom bar. **Ana ajana git** finds the main desk
+even on a different page. If the main agent has finished, the button shows
+its last status and opens its history entry. Office leaves missing links
+unresolved. For nested work the link leads to the conversation root.
+
 The session title stays in the header. A working main agent occupies a crowned
 desk and counts once, even without children. Each active child counts separately.
 The main agent can finish before a child. Manual signals and hooks still count
