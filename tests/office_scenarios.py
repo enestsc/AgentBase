@@ -151,12 +151,16 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--updates"]:
         from test_updates import old_install
 
+        from agentbase.install import install
         from agentbase.office_updates import UpdateActions
         from agentbase.updates import UpdateCenter
 
         with TemporaryDirectory() as home:
             center = UpdateCenter(Path(home))
             center.enable()
+            new = center.home / "Desktop/Deniz"
+            new.mkdir(parents=True)
+            install(new)
             for name in ("Atlas", "Pusula", "Atlas-arsiv"):
                 path = center.home / name
                 path.mkdir()

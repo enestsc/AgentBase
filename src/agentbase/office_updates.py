@@ -7,6 +7,7 @@ import threading
 import time
 
 from . import releases
+from .projects import identity, inventory
 from .updates import ERRORS
 
 
@@ -17,11 +18,41 @@ class UpdateActions:
         self.build = state["release"] or state["base"]
         self.lock = threading.Lock()
         self.tickets = {}
+        self.project_tickets = {}
+
+    def _projects(self, action, key):
+        sig = self.center.signature()
+        if action == "projects" and key == "projects":
+            self.project_tickets.clear()
+
+            def issue(root, operation, fingerprint):
+                token = secrets.token_urlsafe(32)
+                self.project_tickets[token] = (operation, root, fingerprint, sig, time.monotonic() + 300)
+                return token
+
+            return 200, inventory(self.center, issue)
+        ticket = self.project_tickets.pop(key, None)
+        if not ticket or ticket[0] != action:
+            return 403, {"error": "expired"}
+        _, root, fingerprint, previous, until = ticket
+        if time.monotonic() > until or sig != previous or fingerprint != identity(root):
+            return 409, {"error": "expired"}
+        self.project_tickets.clear()
+        self.tickets.clear()
+        if action == "enroll":
+            from .install import prepare
+            if prepare(root, update=True, before={}):
+                return 409, {"error": "expired"}
+            return 200, self.center.register(root)
+        result = self.center.share(root, signature=sig)
+        return (200, result) if result["ok"] else (409, {"error": "expired"})
 
     def request(self, action, key):
         if not self.lock.acquire(blocking=False):
             return 409, {"error": "busy"}
         try:
+            if action in ("projects", "enroll", "share"):
+                return self._projects(action, key)
             if action == "preview" and key == "preview":
                 sig = self.center.signature()
                 report = releases.preview(self.center, True)

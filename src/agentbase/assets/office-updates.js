@@ -14,7 +14,9 @@
   };
   const reasons={
     edited:"Yerel düzenleme var", busy:"Yazma kilidi var",
-    missing:"Kurulum bulunamadı", invalid:"Dosyalar doğrulanamadı"
+    missing:"Kurulum bulunamadı", invalid:"Dosyalar doğrulanamadı",
+    global:"Önce global kurulumu denetle",review:"Proje kökünde agentbase update --dry-run ile denetle",
+    ambiguous:"Aynı isimde projeler var. Proje kökünden yönet."
   };
   const labels={current:"Güncel",ready:"Güncellenecek",updated:"Güncellendi",restored:"Geri alındı",blocked:"Atlandı"};
   const failures={
@@ -75,6 +77,7 @@
     plan=null;
     confirmUndo(false);
     refresh.disabled=apply.disabled=true;
+    $("projectView").disabled=true;
     message.dataset.tone="";
     message.textContent=action==="preview"?"Global kurulum ve projeler denetleniyor…":action==="undo"?"Yedek geri yükleniyor…":"Dosyalar denetleniyor ve güncelleniyor…";
     panel.setAttribute("aria-busy","true");
@@ -103,7 +106,7 @@
     }finally{
       busy=false;
       panel.removeAttribute("aria-busy");
-      refresh.disabled=false;
+      refresh.disabled=$("projectView").disabled=false;
     }
   }
   async function reconnect(revision){
@@ -116,12 +119,119 @@
     }
     message.textContent="Ofis henüz bağlanmadı. agentbase-office ile yeniden açabilirsin.";
   }
+  const installs=$("installations"), status=$("scanStatus"), prompt=$("sharePrompt");
+  let chosen, origin;
+  function cancel(){
+    chosen=null;
+    prompt.hidden=true;
+    installs.inert=false;
+  }
+  function confirm(row,btn){
+    chosen=row;
+    origin=btn;
+    $("shareTitle").textContent=row.name+" · Globale geçilsin mi?";
+    $("shareNote").textContent=row.copies+" dosya yedeklenip projeden kaldırılacak. Git bunları silinmiş gösterebilir. Diğer bilgisayarlarda global kurulum ve uyumlu CLI gerekir."+
+      (row.model==="role"?" Doğrudan çağrıda modeli araç seçer. Görevlerde rol önerileri korunur.":"");
+    prompt.hidden=false;
+    installs.inert=true;
+    status.textContent="";
+    $("cancelShare").focus();
+  }
+  function renderProjects(data,notice,recent){
+    const checks=$("globalChecks");
+    checks.replaceChildren();
+    for(const [id,name] of [["codex","Codex"],["claude","Claude"]]){
+      const badge=element("span",name+(data.global[id]?" · Doğrulandı":" · Kontrol gerekli"));
+      if(!data.global[id])badge.dataset.tone="warning";
+      checks.append(badge);
+    }
+    const count=data.rows.filter(r=>r.registered).length;
+    $("projectCount").textContent=count+" kayıtlı · "+(data.rows.length-count)+" yeni";
+    installs.replaceChildren();
+    let selected;
+    for(const row of data.rows){
+      const item=element("li"), name=element("b",row.name);
+      name.prepend(glyph("folder"));
+      item.append(name);
+      const shared=row.layout==="shared";
+      const providers=(row.providers||[]).map(p=>p==="codex"?"Codex":"Claude").join(" ve ");
+      item.append(element("p",[row.registered?"Kayıtlı":"Yeni bulundu",providers].filter(Boolean).join(" · ")));
+      if(row.layout)item.append(element("p",shared?"Global beceriler ve ajanlar":row.copies+" yerel dosya",shared&&!row.reason?"shared":""));
+      if(row.reason){
+        const note=element("p",reasons[row.reason]||"Kontrol gerekli");
+        note.dataset.tone="warning";
+        item.append(note);
+      }
+      if(row.ticket){
+        const btn=element("button",row.action==="share"?"Globale geç":"Güncellemelere ekle");
+        btn.setAttribute("aria-label",row.name+" · "+btn.textContent);
+        btn.onclick=()=>row.action==="share"?confirm(row,btn):scan(row);
+        item.append(btn);
+      }
+      installs.append(item);
+      if(recent===row.name)selected=item;
+    }
+    if(!data.rows.length)installs.append(element("li","Bu konumlarda kurulu proje bulunamadı."));
+    status.dataset.tone=data.limited?"warning":notice?"ok":"";
+    status.textContent=(notice||"Tarama dosyaları değiştirmez. Yalnızca kayıtlı projeler toplu güncellenir.")+
+      (data.limited?" Tarama sınırına ulaşıldı.":"");
+    if(selected)selected.scrollIntoView({block:"nearest"});
+  }
+  async function projectRequest(action,key){
+    const res=await fetch("/updates/"+action,{method:"POST",headers:{"X-AgentBase":key},cache:"no-store",redirect:"error"});
+    const result=await res.json();
+    if(!res.ok)throw Error(result.error);
+    return result;
+  }
+  async function scan(row){
+    if(busy)return;
+    busy=true;
+    cancel();
+    plan=null;
+    refresh.disabled=$("updateView").disabled=true;
+    installs.inert=true;
+    panel.setAttribute("aria-busy","true");
+    status.dataset.tone="";
+    status.textContent=row?"Kurulum doğrulanıyor…":"Kurulu projeler aranıyor…";
+    let notice="";
+    try{
+      if(row){
+        await projectRequest(row.action,row.ticket);
+        notice=row.name+(row.action==="share"?" globale geçti. Geri almak için Güncellemeler bölümünü aç.":" güncellemelere eklendi.");
+      }
+      renderProjects(await projectRequest("projects","projects"),notice,row?.name);
+    }catch(err){
+      installs.replaceChildren();
+      $("projectCount").textContent="";
+      $("globalChecks").replaceChildren();
+      status.dataset.tone="warning";
+      status.textContent=notice+" "+(failures[err.message]||failures.failed);
+    }finally{
+      panel.removeAttribute("aria-busy");
+      busy=installs.inert=refresh.disabled=$("updateView").disabled=false;
+      if(row)status.focus();
+    }
+  }
+  function view(projects){
+    if(busy)return;
+    cancel();
+    $("projectPage").hidden=!projects;
+    $("updatePage").hidden=projects;
+    $("projectView").setAttribute("aria-pressed",String(projects));
+    $("updateView").setAttribute("aria-pressed",String(!projects));
+    if(projects)scan();else request("preview");
+  }
+  $("projectView").onclick=()=>view(true);
+  $("updateView").onclick=()=>view(false);
+  $("cancelShare").onclick=()=>{cancel();origin.focus()};
+  $("acceptShare").onclick=()=>scan(chosen);
+  panel.oncancel=e=>{if(chosen){e.preventDefault();cancel();origin.focus()}};
   function open(){
     panel.showModal();
-    if(!busy)request("preview");
+    view(false);
   }
   $("showUpdates").onclick=open;
-  refresh.onclick=()=>request("preview");
+  refresh.onclick=()=>view(!$("projectPage").hidden);
   apply.onclick=()=>request(plan?"apply":"preview");
   undo.onclick=()=>confirmUndo(true);
   $("acceptUndo").onclick=()=>request("undo");

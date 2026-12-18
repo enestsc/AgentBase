@@ -192,7 +192,7 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 #updates .line{gap:4px}
 #updates h2{font-size:20px}
 #updates h3{font-size:14px;margin:0}
-#checkUpdates,#targetCount{margin-left:auto}
+#checkUpdates,#targetCount,#projectCount{margin-left:auto}
 #updateSource{padding:14px 16px;border-radius:10px;background:var(--raised)}
 #buildName{font-size:15px}
 #channel,#targetCount,#guard,#undoPrompt p{color:var(--sub);font-size:13px}
@@ -214,6 +214,31 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 #undoPrompt{text-align:right}
 #undoPrompt p{text-align:left}
 #updates[aria-busy] #updateStatus{color:var(--mint)}
+.manageNav{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--base);padding:4px;border-radius:12px}
+.manageNav button{font-size:13px;padding:0 4px;color:var(--sub);min-height:36px}
+#updatePage,#projectPage{display:contents}
+#sharedLibrary{background:var(--raised);border-radius:12px;padding:14px 16px}
+#sharedLibrary b,#globalChecks,#installations b{display:flex;align-items:center;gap:8px}
+#globalChecks{flex-wrap:wrap;margin:8px 0;gap:6px 16px;font-weight:600}
+#sharedLibrary p,#globalChecks,#projectCount,#installations p,#scanHelp,#shareNote,#scanStatus{font-size:13px;color:var(--sub)}
+#globalChecks span,#installations .shared,#scanStatus[data-tone=ok]{color:var(--mint)}
+#projectPage [data-tone=warning]{color:var(--gold)}
+#installations{list-style:none;padding:0;margin:-6px 0 0;overflow-y:auto;flex:1 1 auto;min-height:104px}
+#installations li{padding:12px 4px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto}
+#installations li>*{grid-column:1}
+#installations b,#shareTitle{overflow-wrap:anywhere}
+#installations .glyph,#sharedLibrary .glyph{color:var(--accent)}
+#installations p{margin:4px 0 0 27px}
+#installations li button{grid-column:2;grid-row:1/4;align-self:center;background:var(--raised);color:var(--accent);font-size:13px}
+#installations button:hover{background:var(--active)}
+#scanHelp summary{cursor:pointer;font-weight:600;color:var(--accent);padding:9px 0}
+#scanHelp p,#shareNote{margin-bottom:8px}
+#sharePrompt{text-align:right}
+#shareNote,#shareTitle{display:block;text-align:left}
+#acceptShare{background:var(--mint);color:var(--base)}
+#projectPage:has(#sharePrompt:not([hidden])) #sharedLibrary,#projectPage:has(#sharePrompt:not([hidden])) #scanHelp{display:none}
+@media(max-width:440px){#installations li{display:block}#installations li button{margin:8px 0 0 27px}}
+@media(max-height:540px){#installations{flex:none;overflow:visible;min-height:0}}
 @media(max-width:1050px){#showLog span,#showRoles span,#showUpdates span,#project{display:none}.nav{padding:0 10px}}
 @media(max-width:420px){#updates{padding:12px;gap:10px}#updates h2{font-size:17px}#updateList li{gap:6px}#updateList li>span{max-width:96px;text-align:right}}
 @media(max-width:360px){header:has(#showUpdates:not([hidden])) .brand{font-size:0;gap:0}}

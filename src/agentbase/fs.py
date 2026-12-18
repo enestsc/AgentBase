@@ -62,6 +62,8 @@ def json_text(value: object) -> str:
 
 def read_json(path: Path) -> dict:
     try:
+        if not path.is_file():
+            raise AgentBaseError(f"Expected regular JSON file: {path.name}")
         if path.stat().st_size > MAX_JSON_BYTES:
             raise AgentBaseError(f"JSON file exceeds 4 MB: {path.name}")
         value = json.loads(path.read_text(encoding="utf-8"))

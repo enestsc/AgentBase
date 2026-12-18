@@ -23,6 +23,11 @@ the global build, first-party skills and roles, and enrolled projects.
 Each target has its own conflict checks and backup. See
 [user setup](docs/user-setup.md#central-updates) for enrollment and rollback.
 
+**Güncellemeler → Proje yönetimi** discovers installations and offers a
+backed-up migration to one global set of adapters per provider. Managed
+projects share these by default. Use `agentbase init --standalone` to
+keep provider files in a portable project.
+
 ## Credits and upstream projects
 
 The package ships 21 native skills and 19 specialist roles. The optional

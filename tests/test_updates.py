@@ -153,6 +153,7 @@ class CentralTests(unittest.TestCase):
 
         from agentbase import cli
         center = self.center()
+        self.assertTrue(center.apply(False)["ok"])
         project = self.home / "New"
         project.mkdir()
         with patch.object(Path, "home", return_value=self.home), redirect_stdout(io.StringIO()):
@@ -221,6 +222,10 @@ class CentralTests(unittest.TestCase):
                 self.assertEqual(code, 200)
                 self.assertNotIn(self.home.name.encode(), body)
                 key = json.loads(body)["ticket"]
+                self.assertEqual(request("projects", "projects", Origin="null")[0], 403)
+                self.assertEqual(request("projects", "projects", method="GET")[0], 404)
+                self.assertEqual(request("share", key)[0], 403)
+                self.assertEqual(request("enroll", key)[0], 403)
                 for headers in [{"Origin": "null"}, {"Host": "other.invalid"}, {"Sec-Fetch-Site": "cross-site"},
                                 {"Origin": "https://other.invalid"}, {"Content-Length": "10"}]:
                     self.assertEqual(request("apply", key, **headers)[0], 403)

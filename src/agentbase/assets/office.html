@@ -81,6 +81,11 @@
     <button id="checkUpdates" class="icon" aria-label="Yeniden denetle" title="Yeniden denetle" data-icon="refresh"></button>
     <form method="dialog"><button class="icon" aria-label="Merkezi kapat" data-icon="close"></button></form>
   </div>
+  <div class="manageNav" role="group" aria-label="Kurulum yönetimi">
+    <button id="updateView" aria-pressed="true" aria-controls="updatePage">Güncellemeler</button>
+    <button id="projectView" aria-pressed="false" aria-controls="projectPage">Proje yönetimi</button>
+  </div>
+  <div id="updatePage">
   <div id="updateSource"><b id="buildName"></b><p id="channel"></p></div>
   <div class="line"><h3>Kapsam</h3><span id="targetCount"></span></div>
   <ul id="updateList" tabindex="0" aria-label="Güncelleme kapsamı"></ul>
@@ -95,5 +100,26 @@
       <button id="cancelUndo">Vazgeç</button><button id="acceptUndo">Geri al</button>
     </div>
   </div>
+  </div>
+  <section id="projectPage" hidden aria-label="Proje yönetimi">
+    <div id="sharedLibrary">
+      <b data-icon="layers">Global beceriler ve ajanlar</b>
+      <div id="globalChecks"></div>
+      <p>Her araç kendi global kopyasını kullanır. Proje kuralları, hafıza ve görevler projede kalır.</p>
+    </div>
+    <div class="line"><h3>Kurulu projeler</h3><span id="projectCount"></span></div>
+    <ul id="installations" tabindex="0" aria-label="Bulunan kurulumlar"></ul>
+    <div class="updateFooter">
+      <p id="scanStatus" role="status" tabindex="-1"></p>
+      <details id="scanHelp"><summary>Nerelerde aranıyor?</summary>
+        <p>Kayıtlı projeler ile kullanıcı klasöründeki Desktop, Documents, Projects, source/repos, repos, code ve dev taranır. Tarama üç düzeyle sınırlıdır. Başka bir dizinde proje kökünden <code>agentbase upgrade --register</code> çalıştır.</p>
+        <p>Takibi bırakmak için <code>agentbase upgrade --unregister</code> kullan. Dosyalar korunur.</p>
+      </details>
+      <div id="sharePrompt" hidden>
+        <b id="shareTitle"></b><p id="shareNote"></p>
+        <button id="cancelShare">Vazgeç</button><button id="acceptShare">Yedekle ve geç</button>
+      </div>
+    </div>
+  </section>
 </dialog>
 </body></html>

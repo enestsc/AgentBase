@@ -1,4 +1,4 @@
-"""Opt-in, per-user upgrades. Only the local CLI can enroll project roots."""
+"""Opt-in, per-user upgrades with explicit project enrollment and reversible sharing."""
 
 from __future__ import annotations
 
@@ -11,8 +11,9 @@ from pathlib import Path
 
 from . import __version__
 from .adapters import user_files
+from .config import load_config
 from .fs import AgentBaseError, atomic_write, batch_write, confined, digest, json_text, project_lock, read_json
-from .install import MANIFEST, load_manifest, owned_path, prepare, text_at
+from .install import MANIFEST, load_manifest, owned_path, prepare, prepare_share, text_at, verify_global
 
 CONTROL = ".agentbase-updates"
 INSTALL = CONTROL + "/installed.json"
@@ -41,6 +42,8 @@ def _check_root(path: Path):
 
 
 def _reason(error):
+    if "Global files" in str(error):
+        return "global"
     if "write.lock" in str(error):
         return "busy"
     if "missing" in str(error).lower() or "not initialized" in str(error).lower():
@@ -170,7 +173,7 @@ class UpdateCenter:
                 raise AgentBaseError("File changed since upgrade.")
         return changes
 
-    def _process(self, root, batch="", *, undo=False, release=""):
+    def _process(self, root, batch="", *, undo=False, release="", share=False):
         global_target = root == self.home
         try:
             _check_root(root)
@@ -185,6 +188,9 @@ class UpdateCenter:
                     changes = self._restore_files(root, before, batch)
                 elif global_target:
                     changes = self._global(before, release)
+                elif share:
+                    verify_global(self.home, load_config(root)["providers"])
+                    changes = prepare_share(root, before)
                 else:
                     changes = prepare(root, update=True, before=before)
                 if not changes:
@@ -199,11 +205,24 @@ class UpdateCenter:
                     if len(payload) > 4_000_000:
                         raise AgentBaseError("Backup too large.")
                     atomic_write(backup.with_suffix(".pending"), payload)
-                batch_write(root, changes, expected=before)
+                    # Publish the backup before the first removal. A failed rename must leave
+                    # the project intact, also when a Windows file scanner holds the destination.
+                    backup.with_suffix(".pending").rename(backup)
+                try:
+                    batch_write(root, changes, expected=before)
+                except ERRORS:
+                    if not undo:
+                        backup.rename(backup.with_suffix(".pending"))
+                    raise
                 if undo:
                     backup.rename(backup.with_suffix(".restored"))
-                else:
-                    backup.with_suffix(".pending").rename(backup)
+                if share:
+                    for name in changes:
+                        if name.endswith("/SKILL.md") or name.startswith(".agentbase/roles/"):
+                            try:
+                                confined(root, name).parent.rmdir()
+                            except (OSError, AgentBaseError):
+                                pass  # A project may keep extra files here.
                 return _row(root, global_target, "restored" if undo else "updated", len(changes))
         except ERRORS as exc:
             return _row(root, global_target, "blocked", reason=_reason(exc))
@@ -220,6 +239,17 @@ class UpdateCenter:
         self._check_runtime()
         roots = [self.home, *(self.projects() if all_projects else [])]
         return self._report([self._process(root) for root in roots])
+
+    def share(self, root: Path, *, dry_run=False, signature=""):
+        root = root.absolute()
+        with nullcontext() if dry_run else project_lock(self.directory):
+            self._check_runtime()
+            if root not in self.projects():
+                raise AgentBaseError("Register this project before migration.")
+            if signature and self.signature() != signature:
+                raise AgentBaseError("Preview expired.")
+            batch = "" if dry_run else str(time.time_ns())
+            return self._report([self._process(root, batch, share=True)])
 
     def apply(self, all_projects=True, *, release="", signature="", excluded=()):
         with project_lock(self.directory):

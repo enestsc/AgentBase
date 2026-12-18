@@ -15,7 +15,7 @@ from .config import DEFAULT, MODEL_POLICIES, limits, load_config, validate_confi
 from .context import retrieve
 from .explain import project_report, report_changes
 from .fs import AgentBaseError, batch_write, confined, json_text, project_lock, read_json
-from .install import install, load_manifest, prepare, uninstall
+from .install import install, load_manifest, prepare, uninstall, verify_global
 
 
 def parser() -> argparse.ArgumentParser:
@@ -34,6 +34,10 @@ def parser() -> argparse.ArgumentParser:
     init = commands.add_parser("init", help="Install minimal project integration; preserve existing instructions")
     init.add_argument("--provider", choices=("codex", "claude", "both"), default="both")
     init.add_argument("--dry-run", action="store_true")
+    init.add_argument("--standalone", action="store_true", help="Keep provider files in the project")
+    projects = commands.add_parser("projects", help="Discover installed projects or migrate one registered project")
+    projects.add_argument("--share", action="store_true", help="Use global skills and agents in --project")
+    projects.add_argument("--dry-run", action="store_true")
     update = commands.add_parser("update", help="Regenerate managed files after upgrading the CLI")
     update.add_argument("--dry-run", action="store_true")
     upgrade = commands.add_parser("upgrade", help="Manage this user's global installation and enrolled projects")
@@ -118,7 +122,10 @@ def doctor(root: Path) -> dict:
     issues, warnings = [], []
     config = load_config(root)
     manifest = load_manifest(root)
+    layout = manifest.get("layout", "standalone")
     try:
+        if layout == "shared":
+            verify_global(Path.home(), config["providers"])
         pending = prepare(root, update=True)
         if pending:
             warnings.append("Generated content differs from this CLI; run update --dry-run after reviewing version changes.")
@@ -144,7 +151,7 @@ def doctor(root: Path) -> dict:
     if config["local_model"]["enabled"]:
         local.endpoint_url(config["local_model"]["endpoint"])
         warnings.append("Local model enabled; calls still require --consent. Ollama server locality is user-managed.")
-    return {"ok": not issues, "version": __version__, "installed_version": manifest["version"],
+    return {"ok": not issues, "layout": layout, "version": __version__, "installed_version": manifest["version"],
             "issues": issues, "warnings": warnings, "context_limits": limits(config), "model_policy": config["model_policy"],
             "native_executables": {p: bool(shutil.which(p)) for p in config["providers"]},
             "runtime_note": "Discovery/permissions/concurrency must be verified in the host. No native model session was executed."}
@@ -154,13 +161,18 @@ def run(args: argparse.Namespace) -> dict | str:
     root = args.project.resolve()
     if args.command == "office":
         return office.run(args, root)
-    if args.command == "upgrade":
+    if args.command in ("upgrade", "projects"):
         from .updates import UpdateCenter
         center = UpdateCenter(Path.home())
-        if args.enable:
+        if args.command == "upgrade" and args.enable:
             return center.enable(args.installed_commit)
         if not center.enabled:
             raise AgentBaseError("Enable first with agentbase upgrade --enable.")
+        if args.command == "projects":
+            from .projects import inventory
+            if args.share:
+                return center.share(args.project, dry_run=args.dry_run)
+            return inventory(center)
         if args.register or args.unregister:
             return center.register(args.project, remove=args.unregister)
         if args.rollback:
@@ -185,7 +197,11 @@ def run(args: argparse.Namespace) -> dict | str:
             raise AgentBaseError("Project is not initialized; first run `agentbase init` (önce `agentbase init` çalıştır).")
     if args.command == "init":
         providers = ["codex", "claude"] if args.provider == "both" else [args.provider]
-        return install(root, providers=providers, dry_run=args.dry_run, model_policy=args.model_policy)
+        from .updates import UpdateCenter
+        shared = getattr(args, "managed", False) and not args.standalone and UpdateCenter(Path.home()).enabled
+        if shared:
+            verify_global(Path.home(), providers)
+        return install(root, providers=providers, dry_run=args.dry_run, model_policy=args.model_policy, shared=shared)
     if args.command == "update":
         return install(root, update=True, dry_run=args.dry_run, model_policy=args.model_policy)
     if args.command == "uninstall":
@@ -282,6 +298,7 @@ def main(argv: list[str] | None = None, *, managed=False) -> int:
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", newline="\n")
     args = parser().parse_args(argv)
+    args.managed = managed
     try:
         result = run(args)
         if managed and args.command in ("init", "uninstall") and not args.dry_run:

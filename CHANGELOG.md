@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+- Proje yönetimi ile yerel kurulum keşfi, açık kayıt ve yedekli global geçiş.
+- Ortak rol ve becerileri doğrulayan `doctor`, proje bazında kalıcı kurulum düzeni ve görev özetinde model önerileri.
+
 ### Docs
 - Codex ve Claude Code için [Türkçe](docs/workflow.tr.md) ve [İngilizce](docs/workflow.md) örnek iş akışı.
 - 16 rol ve 7 skill için önce rapor/önerilen diff, ardından sahiplik, tetikleyici ve kanıt dili düzeltmeleri.

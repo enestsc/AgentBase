@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -10,10 +11,12 @@ from . import __version__
 from .adapters import instruction_bodies, render
 from .config import DEFAULT, load_config, validate_config
 from .fs import AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json
+from .integrity import verify
 
 START = "<!-- agentbase:begin -->"
 END = "<!-- agentbase:end -->"
 MANIFEST = ".agentbase/manifest.json"
+LOCAL = {".agentbase/policy.md", ".agentbase/licenses/superpowers.md", "AGENTS.md", "CLAUDE.md"}
 
 
 def text_at(root: Path, name: str) -> str | None:
@@ -46,11 +49,16 @@ def owned_path(name: str, kind: str) -> bool:
 
 def load_manifest(root: Path) -> dict:
     value = read_json(confined(root, MANIFEST))
-    if set(value) != {"schema_version", "version", "files"} or value["schema_version"] != 1:
+    keys = {"schema_version", "version", "files"}
+    if value.get("layout") == "shared":
+        keys.add("layout")
+    if set(value) != keys or value["schema_version"] != 1:
         raise AgentBaseError("Unsupported manifest schema; no automatic migration is available.")
     if not isinstance(value["files"], dict) or not isinstance(value["version"], str):
         raise AgentBaseError("Invalid manifest.")
     for name, record in value["files"].items():
+        if "layout" in value and name not in LOCAL:
+            raise AgentBaseError("Unexpected shared project entry.")
         if (not isinstance(record, dict) or set(record) != {"kind", "sha256"} or
                 not owned_path(name, record.get("kind")) or
                 not isinstance(record.get("sha256"), str) or
@@ -59,13 +67,26 @@ def load_manifest(root: Path) -> dict:
     return value
 
 
-def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
+def verify_global(home: Path, providers: list[str]):
+    if home == Path.home().resolve():
+        for p, var in (("codex", "CODEX_HOME"), ("claude", "CLAUDE_CONFIG_DIR")):
+            custom = os.environ.get(var)
+            if p in providers and custom and Path(custom).absolute() != home / ("." + p):
+                raise AgentBaseError(f"Global files cannot be verified with custom {var}.")
+    if not verify(home, "both" if len(providers) == 2 else providers[0])["ok"]:
+        raise AgentBaseError("Global files missing or edited. Verify the global installation before sharing.")
+
+
+def prepare(root: Path, *, update: bool, providers: list[str] | None = None, shared: bool = False,
             model_policy: str | None = None, before: dict | None = None) -> dict[str, str | None]:
     manifest_exists = confined(root, MANIFEST).exists()
     if update != manifest_exists:
         raise AgentBaseError("Already initialized; use update." if manifest_exists else "Not initialized; use init.")
     previous_manifest = text_at(root, MANIFEST)
-    old = load_manifest(root)["files"] if update else {}
+    manifest = load_manifest(root) if update else {}
+    old = manifest.get("files", {})
+    if update:
+        shared = manifest.get("layout") == "shared"
     if update and before is not None and not old:
         raise AgentBaseError("Installation removed.")
     config = load_config(root) if update else deepcopy(DEFAULT)
@@ -75,6 +96,11 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
     if change_policy:
         config = validate_config(config | {"model_policy": model_policy})
     generated = render(config["providers"], model_policy=config["model_policy"])
+    if shared:
+        for name in generated.keys() - LOCAL:
+            if confined(root, name).exists():
+                raise AgentBaseError(f"Local adapter collision: {name}")
+        generated = {k: v for k, v in generated.items() if k in LOCAL}
     blocks = instruction_bodies(config["providers"])
     desired = {name: ("file", body) for name, body in generated.items()}
     desired.update({name: ("block", f"{START}\n{body.rstrip()}\n{END}") for name, body in blocks.items()})
@@ -100,7 +126,8 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
         if kind == "block":
             parts = block_parts(existing) if existing is not None else None
             if parts:
-                content = parts[0] + body + parts[2]
+                replacement = body.replace("\n", "\r\n") if "\r\n" in parts[1] else body
+                content = parts[0] + replacement + parts[2]
             else:
                 content = (existing or "") + ("\n\n" if existing else "") + body + "\n"
         else:
@@ -128,12 +155,45 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
             if confined(root, name).exists():
                 raise AgentBaseError(f"Existing project state would be overwritten: {name}")
             changes[name] = body
-    manifest_body = json_text({"schema_version": 1, "version": __version__, "files": records})
+    data = {"schema_version": 1, "version": __version__, "files": records}
+    if shared:
+        data["layout"] = "shared"
+    manifest_body = json_text(data)
     if before is not None:
         before.update(current)
         before[MANIFEST] = previous_manifest
     if previous_manifest != manifest_body:
         changes[MANIFEST] = manifest_body  # Must be last: crash drift remains detectable.
+    return changes
+
+
+def check_inventory(root, manifest):
+    config = load_config(root)
+    generated = render(config["providers"], model_policy=config["model_policy"])
+    expected = set(generated) | set(instruction_bodies(config["providers"]))
+    if manifest.get("layout") == "shared":
+        expected &= LOCAL
+    if set(manifest["files"]) != expected:
+        raise AgentBaseError("Unexpected project inventory. Review project updates first.")
+    return generated
+
+
+def prepare_share(root: Path, before: dict) -> dict[str, str | None]:
+    """Check tracking and packaged bytes independently. Never rewrite project state."""
+    manifest = load_manifest(root)
+    generated = check_inventory(root, manifest)
+    prepare(root, update=True, before=before)
+    if manifest.get("layout") == "shared":
+        return {}
+    changes = {}
+    for name, body in generated.items():
+        if name in LOCAL:
+            continue
+        if before[name].replace("\r\n", "\n") != body:
+            raise AgentBaseError("Template changed. Review project updates first.")
+        changes[name] = None
+        del manifest["files"][name]
+    changes[MANIFEST] = json_text(manifest | {"layout": "shared"})
     return changes
 
 
@@ -176,7 +236,7 @@ def prepare_uninstall(root: Path, *, purge: bool) -> dict[str, str | None]:
                     changes[path.relative_to(root).as_posix()] = None
     else:
         # Durum (config/tasks/memory) korunur; boş manifest sonraki `update` ile yeniden kurulumu mümkün kılar.
-        changes[MANIFEST] = json_text({"schema_version": 1, "version": __version__, "files": {}})
+        changes[MANIFEST] = json_text(load_manifest(root) | {"version": __version__, "files": {}})
     return changes
 
 
@@ -210,16 +270,16 @@ def uninstall(root: Path, *, purge: bool = False, dry_run: bool = False) -> dict
                         for name, body in changes.items()]}
 
 
-def install(root: Path, *, update: bool = False, providers: list[str] | None = None,
+def install(root: Path, *, update: bool = False, providers: list[str] | None = None, shared: bool = False,
             dry_run: bool = False, model_policy: str | None = None) -> dict:
     root = root.resolve()
     if not root.is_dir():
         raise AgentBaseError("Project directory must already exist.")
     if dry_run:
-        changes = prepare(root, update=update, providers=providers, model_policy=model_policy)
+        changes = prepare(root, update=update, providers=providers, model_policy=model_policy, shared=shared)
     else:
         with project_lock(root):
-            changes = prepare(root, update=update, providers=providers, model_policy=model_policy)
+            changes = prepare(root, update=update, providers=providers, model_policy=model_policy, shared=shared)
             batch_write(root, changes)
     return {"dry_run": dry_run, "version": __version__,
             "changes": [{"path": name, "action": "remove" if body is None else "write"}

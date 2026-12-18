@@ -8,7 +8,8 @@ from pathlib import Path
 from .catalog import roles
 from .config import limits, load_config
 from .context import EXCLUDED_DIRS, retrieve
-from .fs import AgentBaseError, json_text, project_lock, relative
+from .fs import AgentBaseError, confined, json_text, project_lock, relative
+from .install import MANIFEST, load_manifest
 from .tasks import load_plan, save_plan, validate_plan
 
 
@@ -54,6 +55,12 @@ def build_brief(root: Path, task: dict, by_id: dict, config: dict, paths: list[s
         "launches_workers": False,
         "dependencies": dependencies,
     }
+    if confined(root, MANIFEST).is_file() and load_manifest(root).get("layout") == "shared":
+        del result["role_file"]
+        result["role_command"] = "agentbase roles --role " + role["id"]
+        if config["model_policy"] == "role":
+            result["model_recommendations"] = {
+                p: v for p, v in role["model_recommendations"].items() if p in config["providers"]}
     # Inputs are descriptive, never implicit permission to open a file.
     if paths:
         result["context"] = scoped_context(root, task, paths, config)

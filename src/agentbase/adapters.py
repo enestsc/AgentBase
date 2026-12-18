@@ -69,6 +69,7 @@ def user_files() -> dict[str, str]:
             body = body.replace("Read .agentbase/policy.md for coordination.", "Follow .agentbase/policy.md if present.")
         elif ".agentbase/" in body or "\x60agentbase " in body:
             body = body.replace("\n---\n\n", "\n---\n\n"+NOTICE, 1)
+            body = body.replace("role in `.agentbase/roles/`", "role from `agentbase roles --role ROLE`")
         files[path] = body
         if any(f"/agentbase-{name}/" in path for name in ("test-driven-development", "verification-before-completion", "systematic-debugging")):
             files[path.removesuffix("SKILL.md") + "LICENSE.md"] = asset("superpowers-license.md")

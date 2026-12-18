@@ -24,6 +24,11 @@ projeleri tek işlemde güncelle. Özel düzenlemesi olan kurulumlar atlanır.
 Proje hafızası, görevler ve ayarlar korunur. İlk kurulum, eski proje kaydı ve
 geri alma için [güncelleme rehberine](docs/updates.tr.md) bak.
 
+**Güncellemeler → Proje yönetimi** kurulu projeleri bulur. **Globale geç**
+seçeneği doğrulanmış yerel rol ve beceri kopyalarını yedekleyip kaldırır.
+Yönetilen başlatıcıyla yeni projeler her aracın ortak kullanıcı kurulumunu
+kullanır. Bağımsız dağıtım için `agentbase init --standalone` kullanılabilir.
+
 ## Kaynaklar ve katkı sahipleri
 
 21 yerleşik beceri ve 19 uzman rolü paketle gelir. [Kullanıcı kurulumuna](docs/user-setup.md)

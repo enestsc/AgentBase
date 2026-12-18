@@ -266,7 +266,8 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None,
             pass
 
         def do_POST(self):
-            if updates is None or self.path not in ("/updates/preview", "/updates/apply", "/updates/undo"):
+            if updates is None or self.path not in ("/updates/preview", "/updates/apply", "/updates/undo",
+                                                    "/updates/projects", "/updates/enroll", "/updates/share"):
                 return self.send_error(404)
             port = self.server.server_port
             keys = self.headers.get_all("X-AgentBase", [])

@@ -106,6 +106,24 @@ applies the global and registered project changes. The CLI equivalents are
 `agentbase upgrade --all-projects --dry-run`, `agentbase upgrade --all-projects`
 and `agentbase upgrade --rollback`. Add `--offline` to avoid GitHub checks.
 
+**Güncellemeler → Proje yönetimi** and `agentbase projects` list registered
+and discovered installations. Discovery checks Desktop, Documents, Projects,
+source/repos, repos, code and dev under the user home, up to three levels,
+1,000 entries and 64 discoveries. It skips links and additional Git worktrees.
+Use **Güncellemelere ekle** to enroll a current installation. Paths stay on the
+server. Each project action requires its own short-lived ticket.
+
+The managed launcher uses shared adapters by default. Portable installs
+retain their local adapters with `init --standalone`. For an enrolled
+project, preview `agentbase --project PATH projects --share --dry-run` and
+drop `--dry-run` to migrate, or use **Globale geç** in the panel. Only
+tracked files matching the packaged templates can be removed. The backup
+includes the original manifest. Keep the global installation and compatible
+CLI versions available on every machine. Review Git changes and project
+checks that expect local adapters. Shared roles use host model selection,
+with role recommendations in the task brief when configured. Ordinary
+updates preserve the layout and never initiate a migration.
+
 The online channel trusts the enestsc/AgentBase repository and GitHub.
 Opening the panel requests public CI metadata. On explicit installation,
 a passing main push ahead of the installed revision is checked again, and
