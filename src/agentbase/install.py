@@ -60,11 +60,14 @@ def load_manifest(root: Path) -> dict:
 
 
 def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
-            model_policy: str | None = None) -> dict[str, str | None]:
+            model_policy: str | None = None, before: dict | None = None) -> dict[str, str | None]:
     manifest_exists = confined(root, MANIFEST).exists()
     if update != manifest_exists:
         raise AgentBaseError("Already initialized; use update." if manifest_exists else "Not initialized; use init.")
+    previous_manifest = text_at(root, MANIFEST)
     old = load_manifest(root)["files"] if update else {}
+    if update and before is not None and not old:
+        raise AgentBaseError("Installation removed.")
     config = load_config(root) if update else deepcopy(DEFAULT)
     if providers:
         config["providers"] = providers
@@ -126,7 +129,10 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
                 raise AgentBaseError(f"Existing project state would be overwritten: {name}")
             changes[name] = body
     manifest_body = json_text({"schema_version": 1, "version": __version__, "files": records})
-    if text_at(root, MANIFEST) != manifest_body:
+    if before is not None:
+        before.update(current)
+        before[MANIFEST] = previous_manifest
+    if previous_manifest != manifest_body:
         changes[MANIFEST] = manifest_body  # Must be last: crash drift remains detectable.
     return changes
 

@@ -17,6 +17,7 @@
 - `local`: `http://127.0.0.1:0` artık sessizce 11434'e düşmüyor, reddediliyor; HTTP hata yanıtı kapatılıyor (ResourceWarning).
 
 ### Added
+- Windows ofisinde isteğe bağlı güncelleme merkezi, kayıtlı projeler için toplu önizleme, hedef bazlı yedek ve geri alma. CLI üzerinden aynı akışa `agentbase upgrade` ile erişilebilir.
 - Tek ekranda proje, sağlayıcı, adlandırılmış oturum ve ajan gezgini. Başlıklar `--session-names` ile açılır.
 - 21 yerleşik beceri ve kullanıcı kurulumu için sürümü sabitlenmiş 23 isteğe bağlı beceri.
 - `office --all-projects --current-codex` tüm projeleri ve bu konuşmanın ajanlarını tek ekranda gösterir. Canlı masalar ekran genişliğine göre dizilir. Uzman kataloğu ayrı bir bölümde yer alır.

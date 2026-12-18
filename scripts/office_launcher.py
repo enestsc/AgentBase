@@ -3,13 +3,43 @@ import argparse
 import ctypes
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
-from agentbase.office import OfficeHub, asset, server
+
+def active_release():
+    settings = Path.home() / ".agentbase-updates/installed.json"
+    if not settings.is_file():
+        return ""
+    release = json.loads(settings.read_text(encoding="utf-8"))["release"]
+    if release and not re.fullmatch("[0-9a-f]{40}", release):
+        raise ValueError("Invalid release.")
+    return release
+
+
+def bootstrap():
+    # The stable entry point lives outside every version. Import only the selected package.
+    sys.dont_write_bytecode = True
+    sha = active_release()
+    if sha:
+        slot = Path.home().resolve() / ".agentbase-updates" / "versions" / sha
+        package = slot / "agentbase/__init__.py"
+        if not package.is_file() or package.resolve() != package or set(slot.iterdir()) != {slot / "agentbase"}:
+            raise ValueError("Invalid update slot.")
+        sys.path.insert(0, str(slot))
+    return sha
+
+
+if __name__ == "__main__":
+    ACTIVE = bootstrap()
+
+from agentbase.office import OfficeHub, asset, server  # noqa: E402
+from agentbase.office_updates import UpdateActions  # noqa: E402
+from agentbase.updates import UpdateCenter  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -42,18 +72,30 @@ def running():
 
 
 def serve():
-    with server(Path(__file__).resolve().parent, PORT, OfficeHub(session_names=True)) as http:
-        http.serve_forever()
+    center = UpdateCenter(Path.home())
+    actions = UpdateActions(center) if center.enabled else None
+    with server(Path(__file__).resolve().parent, PORT, OfficeHub(session_names=True), updates=actions) as http:
+        http.timeout = 0.75
+        while True:
+            http.handle_request()
+            if (actions and not actions.lock.locked() and not (center.directory / ".agentbase/write.lock").exists()
+                    and active_release() != ACTIVE):
+                break
+    start_server()
+
+
+def start_server():
+    return subprocess.Popen(
+        [str(Path(sys.executable).with_name("pythonw.exe")), "-I", str(Path(__file__).resolve()), "--serve"],
+        cwd=Path(__file__).resolve().parent,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
 
 
 def launch():
     if not running():
-        child = subprocess.Popen(
-            [str(Path(sys.executable).with_name("pythonw.exe")), "-I", str(Path(__file__).resolve()), "--serve"],
-            cwd=Path(__file__).resolve().parent,
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
+        child = start_server()
         for _ in range(20):
             time.sleep(.2)
             if running():
@@ -90,4 +132,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--cli"]:
+        from agentbase.cli import main as cli
+        del sys.argv[1]
+        sys.exit(cli(managed=True))
     sys.exit(main())

@@ -9,8 +9,8 @@ import subprocess
 import zipfile
 from pathlib import Path
 
-from agentbase.adapters import render
-from agentbase.catalog import asset, skills
+from agentbase.adapters import user_files
+from agentbase.catalog import skills
 from agentbase.fs import json_text
 from agentbase.integrity import DESTINATIONS, fingerprint
 
@@ -21,12 +21,6 @@ PACKS = {
     "ref-hallmark": ("Nutlope/hallmark", "04977e15f3dfd6ee4b74c887dac3eb52665d6c92", {"hallmark"}),
     "ref-andrej-karpathy-skills": ("multica-ai/andrej-karpathy-skills", "2c606141936f1eeef17fa3043a72095b4765b9c2", {"karpathy-guidelines"}),
 }
-NOTICE = """Use the installed AgentBase CLI. If unavailable on Windows, check
-`$env:LOCALAPPDATA\\AgentBase\\bin\\agentbase.cmd`. When .agentbase/config.json
-is absent, use project tools and provide an in-chat result where possible.
-Do not implicitly initialize the project, change shared state or enable local models.
-
-"""
 
 
 def write(path, content):
@@ -77,21 +71,8 @@ def upstream(root, checkout, source, revision, selected):
 
 def stage(root, refs=None):
     root.mkdir(parents=True, exist_ok=False)
-    for path, body in render(["codex", "claude"], model_policy="host").items():
-        if path.startswith(".agentbase/"):
-            continue
-        if "/agents/" in path:
-            body = body.replace("Read .agentbase/policy.md for coordination.", "Follow .agentbase/policy.md if present.")
-        elif ".agentbase/" in body or "\x60agentbase " in body:
-            body = body.replace("\n---\n\n", "\n---\n\n"+NOTICE, 1)
-        write(root/path, body)
-        if any(f"/agentbase-{name}/" in path for name in ("test-driven-development", "verification-before-completion", "systematic-debugging")):
-            write((root/path).with_name("LICENSE.md"), asset("superpowers-license.md"))
-    write(root/".agents/skills/agentbase-office/agents/openai.yaml", """interface:
-  display_name: "AgentBase Ofis"
-  short_description: "Codex ve Claude ekiplerini tek ofiste izle"
-  default_prompt: "$agentbase-office ile tüm projelerde çalışan ajanları tek ekranda göster."
-""")
+    for path, body in user_files().items():
+        write(root / path, body)
     print("AgentBase", len(skills()))
     if refs:
         for folder, args in PACKS.items():

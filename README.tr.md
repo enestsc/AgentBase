@@ -16,6 +16,14 @@ eşzamanlı çalışma sınırını belirlemez. Başlıkların aynı makinede g�
 istemiyorsan `--session-names` seçeneğini çıkar. Yerel portta ayrıca kimlik doğrulama yoktur.
 [Ofis rehberi](docs/office.tr.md) proje, konuşma ve kanca seçeneklerini açıklar.
 
+## Merkezi güncelleme
+
+Windows kullanıcı kurulumunda **Güncellemeler → Tümünü güncelle** ile global
+AgentBase'i, Codex ve Claude için yerleşik becerileri, rolleri ve kayıtlı
+projeleri tek işlemde güncelle. Özel düzenlemesi olan kurulumlar atlanır.
+Proje hafızası, görevler ve ayarlar korunur. İlk kurulum, eski proje kaydı ve
+geri alma için [güncelleme rehberine](docs/updates.tr.md) bak.
+
 ## Kaynaklar ve katkı sahipleri
 
 21 yerleşik beceri ve 19 uzman rolü paketle gelir. [Kullanıcı kurulumuna](docs/user-setup.md)

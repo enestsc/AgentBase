@@ -49,3 +49,32 @@ def instruction_bodies(providers: list[str]) -> dict[str, str]:
         else:
             result["CLAUDE.md"] = asset("bootstrap.md")
     return result
+
+
+NOTICE = """Use the installed AgentBase CLI. If unavailable on Windows, check
+`$env:LOCALAPPDATA\\AgentBase\\bin\\agentbase.cmd`. When .agentbase/config.json
+is absent, use project tools and provide an in-chat result where possible.
+Do not implicitly initialize the project, change shared state or enable local models.
+
+"""
+
+
+def user_files() -> dict[str, str]:
+    """Render user-wide first-party files without project policy or model pins."""
+    files = {}
+    for path, body in render(["codex", "claude"], model_policy="host").items():
+        if path.startswith(".agentbase/"):
+            continue
+        if "/agents/" in path:
+            body = body.replace("Read .agentbase/policy.md for coordination.", "Follow .agentbase/policy.md if present.")
+        elif ".agentbase/" in body or "\x60agentbase " in body:
+            body = body.replace("\n---\n\n", "\n---\n\n"+NOTICE, 1)
+        files[path] = body
+        if any(f"/agentbase-{name}/" in path for name in ("test-driven-development", "verification-before-completion", "systematic-debugging")):
+            files[path.removesuffix("SKILL.md") + "LICENSE.md"] = asset("superpowers-license.md")
+    files[".agents/skills/agentbase-office/agents/openai.yaml"] = """interface:
+  display_name: "AgentBase Ofis"
+  short_description: "Codex ve Claude ekiplerini tek ofiste izle"
+  default_prompt: "$agentbase-office ile tüm projelerde çalışan ajanları tek ekranda göster."
+"""
+    return files

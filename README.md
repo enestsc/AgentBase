@@ -16,6 +16,13 @@ Desk count is independent of runtime concurrency. Omit `--session-names` to
 keep display names private. The loopback server has no login.
 See the [office guide](docs/office.md) for single-project, thread and hook options.
 
+## Central updates
+
+The optional Windows launcher adds **Güncellemeler → Tümünü güncelle** for
+the global build, first-party skills and roles, and enrolled projects.
+Each target has its own conflict checks and backup. See
+[user setup](docs/user-setup.md#central-updates) for enrollment and rollback.
+
 ## Credits and upstream projects
 
 The package ships 21 native skills and 19 specialist roles. The optional

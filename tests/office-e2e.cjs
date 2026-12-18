@@ -10,7 +10,7 @@ const {chromium} = require("playwright-core");
 const output = path.resolve(process.argv[2]||"build/office-evidence");
 
 async function check(){
-  const fixture=spawn(process.env.PYTHON||"python",["-u","tests/office_scenarios.py"],{
+  const fixture=spawn(process.env.PYTHON||"python",["-u","tests/office_scenarios.py","--updates"],{
     env:{...process.env,PYTHONPATH:path.resolve("src")},stdio:["pipe","pipe","inherit"],windowsHide:true
   });
   const lines=createInterface({input:fixture.stdout})[Symbol.asyncIterator]();
@@ -66,6 +66,28 @@ async function check(){
     }
     await page.goto(url);
     await total(0);
+    await select("#showUpdates").click();
+    await select("#applyUpdates:enabled").waitFor();
+    assert.equal(await select("#updateList li[data-state=ready]").count(),3);
+    assert.equal(await select("#updateList li[data-state=blocked]").count(),1);
+    await capture("update-preview",0);
+    await size(320,640);
+    await capture("update-mobile",0);
+    assert.ok(await select("#applyUpdates").evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+    await select("#applyUpdates").press("Enter");
+    await select("#updateList li[data-state=updated]").first().waitFor();
+    assert.equal(await select("#updateList li[data-state=updated]").count(),3);
+    assert.equal(await select("#updateList li[data-state=blocked]").count(),1);
+    await size(1440,900);
+    await capture("update-result",0);
+    await select("#checkUpdates").click();
+    await select("#undoUpdates").click();
+    await capture("update-undo",0);
+    await select("#acceptUndo").click();
+    await select("#updateList li[data-state=restored]").first().waitFor();
+    assert.equal(await select("#updateList li[data-state=restored]").count(),3);
+    await page.keyboard.press("Escape");
+    await select("#updates").waitFor({state:"hidden"});
     await select("#tree .chat").click();
     await capture("idle",0);
     for(const n of [1,4,5,10,4,1,0,10]){

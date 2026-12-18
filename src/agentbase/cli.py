@@ -36,6 +36,13 @@ def parser() -> argparse.ArgumentParser:
     init.add_argument("--dry-run", action="store_true")
     update = commands.add_parser("update", help="Regenerate managed files after upgrading the CLI")
     update.add_argument("--dry-run", action="store_true")
+    upgrade = commands.add_parser("upgrade", help="Manage this user's global installation and enrolled projects")
+    mode = upgrade.add_mutually_exclusive_group()
+    for option in ("enable", "register", "unregister", "rollback", "dry-run"):
+        mode.add_argument("--" + option, action="store_true")
+    upgrade.add_argument("--all-projects", action="store_true", help="Also update enrolled projects")
+    upgrade.add_argument("--offline", action="store_true", help="Use the installed build")
+    upgrade.add_argument("--installed-commit", default="", help="Record the initial trusted build with --enable")
     for command in (init, update):
         command.add_argument("--model-policy", choices=MODEL_POLICIES,
                              help="Use role recommendations or omit model and effort fields for host defaults")
@@ -147,6 +154,21 @@ def run(args: argparse.Namespace) -> dict | str:
     root = args.project.resolve()
     if args.command == "office":
         return office.run(args, root)
+    if args.command == "upgrade":
+        from .updates import UpdateCenter
+        center = UpdateCenter(Path.home())
+        if args.enable:
+            return center.enable(args.installed_commit)
+        if not center.enabled:
+            raise AgentBaseError("Enable first with agentbase upgrade --enable.")
+        if args.register or args.unregister:
+            return center.register(args.project, remove=args.unregister)
+        if args.rollback:
+            return center.restore()
+        if args.offline:
+            return center.preview(args.all_projects) if args.dry_run else center.apply(args.all_projects)
+        from .releases import upgrade
+        return upgrade(center, args.all_projects, args.dry_run)
     if args.command == "security":
         return security.run(args)
     if args.command == "orchestrate":
@@ -253,7 +275,7 @@ def run(args: argparse.Namespace) -> dict | str:
     raise AgentBaseError("Unknown command.")
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, managed=False) -> int:
     # Windows pipes may otherwise fail to encode a brief after its task has been claimed.
     if argv is None:
         for stream in (sys.stdout, sys.stderr):
@@ -262,6 +284,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         result = run(args)
+        if managed and args.command in ("init", "uninstall") and not args.dry_run:
+            from .updates import UpdateCenter
+            center = UpdateCenter(Path.home())
+            if center.enabled:
+                try:
+                    center.register(args.project, remove=args.command == "uninstall")
+                    result["registered"] = args.command == "init"
+                except (OSError, ValueError):
+                    result["registry_warning"] = "Could not update enrollment. Check agentbase upgrade --help."
         output = result if isinstance(result, str) else json_text(result)
         print(output, end="" if output.endswith("\n") else "\n")
         return 1 if isinstance(result, dict) and result.get("ok") is False else 0

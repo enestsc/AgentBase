@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -40,7 +41,11 @@ def confined(root: Path, name: str) -> Path:
         if item == root:
             break
         # Junctions/reparse points on Windows must not bypass confinement either.
-        if item.is_symlink() or (hasattr(item, "is_junction") and item.is_junction()):
+        try:
+            info = item.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             raise AgentBaseError(f"Refusing linked project path: {name}")
     if not target.resolve().is_relative_to(root):
         raise AgentBaseError(f"Path leaves project: {name}")
@@ -97,7 +102,7 @@ def project_lock(root: Path):
         path.unlink(missing_ok=True)
 
 
-def batch_write(root: Path, changes: dict[str, str | None]) -> None:
+def batch_write(root: Path, changes: dict[str, str | None], *, expected: dict[str, str | None] | None = None) -> None:
     """Caller holds project_lock. Preflight all paths; roll back ordinary I/O failures.
 
     Per-file replacement is atomic. A process/power failure across files is not a
@@ -109,16 +114,29 @@ def batch_write(root: Path, changes: dict[str, str | None]) -> None:
         if path.exists() and not path.is_file():
             raise AgentBaseError(f"Expected regular file: {name}")
         previous[name] = path.read_bytes() if path.exists() else None
+        if expected is not None:
+            old = expected[name]
+            if previous[name] != (old.encode("utf-8") if old is not None else None):
+                raise AgentBaseError("Files changed during update.")
     touched = []
     try:
         for name, content in changes.items():
-            touched.append(name)
+            if expected is not None:
+                path = confined(root, name)
+                if (path.read_bytes() if path.exists() else None) != previous[name]:
+                    raise AgentBaseError("Files changed during update.")
             if content is None:
                 paths[name].unlink(missing_ok=True)
             else:
                 atomic_write(paths[name], content.encode("utf-8"))
-    except OSError:
+            touched.append(name)
+    except (OSError, AgentBaseError):
         for name in reversed(touched):
+            if expected is not None:
+                path = confined(root, name)
+                body = changes[name]
+                if (path.read_bytes() if path.exists() else None) != (body.encode("utf-8") if body is not None else None):
+                    continue
             if previous[name] is None:
                 paths[name].unlink(missing_ok=True)
             else:

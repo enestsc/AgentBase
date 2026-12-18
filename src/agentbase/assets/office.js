@@ -286,6 +286,9 @@ function element(tag,txt,cls){
   const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el;
 }
 const icons={
+  download:"M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
+  refresh:"M20 11A8 8 0 1 0 18 18M20 5V11H14",
+  undo:"M8 4L3 9L8 14M3 9H14A6 6 0 0 1 14 21H10",
   crown:"M3 6L8 10L12 4L16 10L21 6L19 17H5ZM6 20H18",
   panel:"M4 4H20Q21 4 21 5V19Q21 20 20 20H4Q3 20 3 19V5Q3 4 4 4ZM9 4V20",
   activity:"M2 12H7L10 4L14 20L17 12H22",
@@ -821,7 +824,7 @@ async function toggleFullscreen(){
 $("expand").onclick=toggleFullscreen;
 document.addEventListener("fullscreenchange",()=>expand(!!document.fullscreenElement));
 document.addEventListener("keydown",e=>{
-  if(e.key!=="Escape"||$("drawer").open)return;
+  if(e.key!=="Escape"||$("drawer").open||$("updates").open)return;
   if(mobile.matches&&!$("panel").inert)panel(false);
   else if(expanded&&!document.fullscreenElement)expand(false);
 });
@@ -838,6 +841,7 @@ async function poll(){
     const res=await fetch("/state",{cache:"no-store",signal:AbortSignal.timeout(4500)});
     if(!res.ok)throw Error();
     const next=await res.json();
+    $("showUpdates").hidden=!next.updates;
     const change=JSON.stringify([next.agents,next.claims,next.events,next.edits,next.roles,next.native,next.hub,next.combined]);
     const update=signature!==change||!online;
     if(!online){$("connection").textContent="Bağlı";$("connection").className="live"}

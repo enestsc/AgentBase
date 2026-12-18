@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/office.css">
 <script src="/office-model.js" defer></script>
 <script src="/office.js" defer></script>
+<script src="/office-updates.js" defer></script>
 </head>
 <body>
 <header>
@@ -13,6 +14,7 @@
   <div class="brand"><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M16 1h4v5h9v4h4v15h-5v4H8v-4H3V10h4V6h9zM0 14h3v7H0zm33 0h3v7h-3z"/><path fill="#172039" d="M8 11h20v12H8z"/><path fill="#65f2ce" d="M12 14h3v6h-3zm9 0h3v6h-3z"/></svg>AgentBase</div>
   <span id="project"></span>
   <div class="network"><span id="connection" role="status">Bağlanıyor</span><time id="clock"></time></div>
+  <button id="showUpdates" hidden class="nav" title="Güncelleme merkezi" aria-label="Güncelleme merkezi" data-icon="download"><span>Güncellemeler</span></button>
   <button id="showLog" class="nav" title="Hareketler" aria-label="Hareketler" data-icon="activity"><span>Hareketler</span></button>
   <button id="showRoles" class="nav" title="Uzman kataloğu" aria-label="Uzman kataloğu" data-icon="people"><span>Uzmanlar</span></button>
 </header>
@@ -72,5 +74,26 @@
 </section>
 
 <p id="info">Çalışma bildirimleri beş dakika sonra eskir. Dosya bildirimleri kaydedilmiş değişikliklerin kanıtı değildir.</p>
+</dialog>
+<dialog id="updates" aria-labelledby="updatesTitle">
+  <div class="line">
+    <h2 id="updatesTitle">Güncelleme merkezi</h2>
+    <button id="checkUpdates" class="icon" aria-label="Yeniden denetle" title="Yeniden denetle" data-icon="refresh"></button>
+    <form method="dialog"><button class="icon" aria-label="Merkezi kapat" data-icon="close"></button></form>
+  </div>
+  <div id="updateSource"><b id="buildName"></b><p id="channel"></p></div>
+  <div class="line"><h3>Kapsam</h3><span id="targetCount"></span></div>
+  <ul id="updateList" tabindex="0" aria-label="Güncelleme kapsamı"></ul>
+  <div class="updateFooter">
+    <p id="updateStatus" role="status" aria-live="polite"></p>
+    <p id="guard">Özel kurallar, hafıza, görevler ve ayarlar korunur. Yerel değişiklik bulunan kurulumlar atlanır.</p>
+    <button id="applyUpdates" disabled data-icon="download">Tümünü güncelle</button>
+    <button id="undoUpdates" hidden data-icon="undo">Son güncellemeyi geri al</button>
+    <div id="undoPrompt" hidden>
+      <p id="undoDetails"></p>
+      <p>Son işlemde değişen dosyalar yedekten dönecek. Sonradan düzenlenen kurulumlar korunacak.</p>
+      <button id="cancelUndo">Vazgeç</button><button id="acceptUndo">Geri al</button>
+    </div>
+  </div>
 </dialog>
 </body></html>

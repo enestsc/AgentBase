@@ -38,7 +38,7 @@ def check_provider(root: Path, provider: str) -> None:
                 assert (root / folder / "skills" / ("agentbase-" + name) / "SKILL.md").is_file()
     # Use isolated imports so a missing wheel asset cannot be masked by a source checkout.
     subprocess.run([sys.executable, "-I", "-c", "from agentbase.catalog import asset; "
-                    "assert asset('office-model.js') and all(asset('office.' + ext) for ext in ('html','css','js'))"],
+                    "assert asset('office-model.js') and asset('office-updates.js') and all(asset('office.' + ext) for ext in ('html','css','js'))"],
                    cwd=root, check=True, timeout=10)
     if provider != "both":
         hooks = cli(root, "office", "hooks", "--provider", provider)

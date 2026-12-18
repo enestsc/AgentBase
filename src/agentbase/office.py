@@ -23,6 +23,7 @@ PROVIDERS = ("codex", "claude")
 STATES = ("working", "review", "blocked", "done", "idle", "stopped")
 HOOKS = {"SubagentStart": "working", "SubagentStop": "stopped"}
 ROUTES = {"/": ("office.html", "text/html"), "/office.css": ("office.css", "text/css"),
+          "/office-updates.js": ("office-updates.js", "text/javascript"),
           "/office-model.js": ("office-model.js", "text/javascript"),
           "/office.js": ("office.js", "text/javascript")}
 
@@ -256,7 +257,7 @@ def _local_request(headers, port: int) -> bool:
             and headers.get_all("Sec-Fetch-Site") in (None, ["none"], ["same-origin"]))
 
 
-def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None) -> ThreadingHTTPServer:
+def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None, *, updates=None) -> ThreadingHTTPServer:
     if not 0 <= port <= 65535 or not root.is_dir():
         raise AgentBaseError("Use an existing project and a port in 0..65535.")
 
@@ -264,12 +265,34 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None)
         def log_message(self, *args):
             pass
 
+        def do_POST(self):
+            if updates is None or self.path not in ("/updates/preview", "/updates/apply", "/updates/undo"):
+                return self.send_error(404)
+            port = self.server.server_port
+            keys = self.headers.get_all("X-AgentBase", [])
+            if (not _local_request(self.headers, port)
+                    or self.headers.get_all("Origin") != [f"http://127.0.0.1:{port}"]
+                    or self.headers.get_all("Sec-Fetch-Site") != ["same-origin"]
+                    or self.headers.get_all("Content-Length") != ["0"] or "Transfer-Encoding" in self.headers
+                    or len(keys) != 1 or len(keys[0]) > 64):
+                return self.send_error(403)
+            if os.name == "nt":
+                from .office_peer import same_user
+                if not same_user(self.client_address[1], port):
+                    return self.respond(403, "application/json", b'{"error":"account"}')
+            status, result = updates.request(self.path.split("/")[-1], keys[0])
+            self.respond(status, "application/json", json_text(result).encode("utf-8"))
+
         def do_GET(self):
             if not _local_request(self.headers, self.server.server_port):
                 return self.send_error(403)
             try:
                 if self.path == "/state":
-                    content, media = json_text(snapshot(root, observer)), "application/json"
+                    state = snapshot(root, observer)
+                    if updates is not None:
+                        state["updates"] = True
+                        state["build"] = updates.build
+                    content, media = json_text(state), "application/json"
                 elif self.path in ROUTES:
                     file, media = ROUTES[self.path]
                     content = asset(file)
@@ -278,7 +301,10 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None)
                 body = content.encode("utf-8")
             except (OSError, ValueError, RecursionError):
                 return self.send_error(503, "Workspace data unavailable")
-            self.send_response(200)
+            self.respond(200, media, body)
+
+        def respond(self, status, media, body):
+            self.send_response(status)
             self.send_header("Content-Type", media + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")

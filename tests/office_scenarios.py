@@ -128,12 +128,12 @@ def scenarios(hub=None):
         yield load
 
 
-def serve():
+def serve(updates=None):
     # The only control channel is the parent test's stdin pipe. No fixture routes.
     from agentbase.office import OfficeHub, server
 
     hub = OfficeHub(session_names=True)
-    with scenarios(hub) as load, server(Path.cwd(), 0, hub) as http:
+    with scenarios(hub) as load, server(Path.cwd(), 0, hub, updates=updates) as http:
         load(0)
         thread = threading.Thread(target=http.serve_forever, daemon=True)
         thread.start()
@@ -148,4 +148,21 @@ def serve():
 
 
 if __name__ == "__main__":
-    serve()
+    if sys.argv[1:] == ["--updates"]:
+        from test_updates import old_install
+
+        from agentbase.office_updates import UpdateActions
+        from agentbase.updates import UpdateCenter
+
+        with TemporaryDirectory() as home:
+            center = UpdateCenter(Path(home))
+            center.enable()
+            for name in ("Atlas", "Pusula", "Atlas-arsiv"):
+                path = center.home / name
+                path.mkdir()
+                old_install(path)
+                center.register(path)
+            (center.home / "Pusula/.agentbase/policy.md").write_bytes(b"custom")
+            serve(UpdateActions(center))
+    else:
+        serve()

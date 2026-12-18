@@ -86,6 +86,41 @@ Apps to prevent future login launches. To stop a running instance, verify the
 port owner and the command ending in `office_launcher.py --serve` in Task Manager
 before ending that specific process. The next explicit launch starts it again.
 
-User copies are independent of the source checkout. Rebuild and reinstall
-the wheel, compare new skill files, and restart the local server when updating.
-No remote auto-update runs in the background.
+## Central updates
+
+The optional update center uses a dedicated Windows launcher and a private
+registry under `~/.agentbase-updates`. Use the wheel and `scripts/office_launcher.py`
+from the same trusted build. The stable CLI wrapper must invoke
+`runtime\Scripts\python.exe -I office_launcher.py --cli %*` with absolute
+paths to the runtime and launcher. Run `agentbase upgrade --enable` once
+for offline synchronization. To opt into the GitHub channel, include
+`--installed-commit FULL_SHA` at enablement, using the exact installed main
+commit. Start the launcher after setup. Ordinary `agentbase office` servers
+do not expose update actions.
+
+Existing projects join with `agentbase --project PATH upgrade --register`
+and leave with `--unregister`. Subsequent successful `init` and `uninstall`
+through the managed launcher maintain enrollment. No project is selected
+by session metadata. **Güncellemeler** opens the preview. **Tümünü güncelle**
+applies the global and registered project changes. The CLI equivalents are
+`agentbase upgrade --all-projects --dry-run`, `agentbase upgrade --all-projects`
+and `agentbase upgrade --rollback`. Add `--offline` to avoid GitHub checks.
+
+The online channel trusts the enestsc/AgentBase repository and GitHub.
+Opening the panel requests public CI metadata. On explicit installation,
+a passing main push ahead of the installed revision is checked again, and
+the package files in a fixed commit archive are compared with Git object IDs
+from GitHub's tree API. There is no separate publisher signature. The new
+Python package runs with the user's privileges in a version directory.
+The managed CLI and launcher select that directory and retain the base
+wheel for fallback. The bootstrap, Python environment, pinned third-party
+tools, and source checkout remain separate. No unattended upgrades run.
+
+The Windows endpoint checks the local peer account, origin, request metadata
+and short-lived, single-use preview. Programs running under the same account
+remain trusted. The office status endpoint still has no login. Keep the
+service on loopback. Backups can contain local instructions. Keep the registry
+private. Each target is checked and written separately, with ordinary I/O
+rollback and drift checks. A crash or power loss can leave incomplete work
+and a pending backup. Inspect the affected files before retrying. See the
+[Turkish guide](updates.tr.md) for details.

@@ -185,7 +185,39 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 .tabs button{padding:0 9px;font-size:13px}
 .entry{display:grid;grid-template-columns:auto 1fr;gap:4px 15px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:13px}
 .entry span{color:var(--sub)}
-@media(max-width:1050px){#showLog span,#showRoles span,#project{display:none}.nav{padding:0 10px}}
+#updates{width:min(484px,100vw);height:100dvh;max-height:none;max-width:none;margin:0 0 0 auto;padding:20px;background:var(--surface);border:0;border-left:1px solid var(--line);color:inherit}
+#updates[open]{display:flex;flex-direction:column;gap:14px;animation:slide .18s ease-out}
+#updates::backdrop{background:#09091e88}
+#updates form{margin:0}
+#updates .line{gap:4px}
+#updates h2{font-size:20px}
+#updates h3{font-size:14px;margin:0}
+#checkUpdates,#targetCount{margin-left:auto}
+#updateSource{padding:14px 16px;border-radius:10px;background:var(--raised)}
+#buildName{font-size:15px}
+#channel,#targetCount,#guard,#undoPrompt p{color:var(--sub);font-size:13px}
+#channel{margin-top:4px}
+#updateList{list-style:none;padding:0;margin:-5px 0 0;flex:1 1 auto;overflow-y:auto;min-height:86px}
+#updateList li{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:10px;padding:13px 3px;border-bottom:1px solid var(--line)}
+#updateList b{overflow-wrap:anywhere}
+#updateList small{display:block;white-space:normal;font-size:12px;color:var(--sub);margin-top:2px}
+#updateList svg{color:var(--accent)}
+#updateList li>span{font-size:12px;font-weight:600;color:var(--mint)}
+#updateList [data-state=ready]>span{color:var(--blue)}
+#updateList [data-state=blocked]>span,#updateList [data-state=blocked] small,#updateStatus[data-tone=warning]{color:var(--gold)}
+.updateFooter{padding-top:14px;border-top:1px solid var(--line)}
+#guard{margin:6px 0 14px}
+#applyUpdates,#undoUpdates{width:100%;min-height:42px}
+#applyUpdates{background:var(--mint);color:var(--base)}
+#applyUpdates:enabled:hover{background:color-mix(in srgb,var(--mint) 85%,var(--ink))}
+#undoUpdates,#acceptUndo{color:var(--accent);margin-top:6px}
+#undoPrompt{text-align:right}
+#undoPrompt p{text-align:left}
+#updates[aria-busy] #updateStatus{color:var(--mint)}
+@media(max-width:1050px){#showLog span,#showRoles span,#showUpdates span,#project{display:none}.nav{padding:0 10px}}
+@media(max-width:420px){#updates{padding:12px;gap:10px}#updates h2{font-size:17px}#updateList li{gap:6px}#updateList li>span{max-width:96px;text-align:right}}
+@media(max-width:360px){header:has(#showUpdates:not([hidden])) .brand{font-size:0;gap:0}}
+@media(max-height:560px){#updates[open]{padding:8px 14px;gap:6px}#updateSource{padding:8px}#updateList{overflow-y:visible;flex:none;min-height:0}}
 @media(max-width:840px){
   .destinations{flex-direction:column;gap:0;max-width:43%}
   .destinations .link{max-width:100%;padding:0 6px;min-height:32px}
