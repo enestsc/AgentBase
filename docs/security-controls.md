@@ -6,6 +6,31 @@ gereksinim kataloğu kullanılabilir. [Cloudflare security-audit-skill](https://
 incelemesi, bağımsız kanıt ve makinece okunabilir sonuç yaklaşımına ilham verdi.
 AgentBase bu depodan çalıştırılabilir araç veya istem yüklemez.
 
+## Kullanıcı kurulumunu denetle
+
+```sh
+agentbase security skills --provider both --with-upstream
+```
+
+Bu komut her sağlayıcı için 21 yerleşik beceriyi, 19 rolü ve 23 isteğe bağlı
+beceriyi kurulu paketteki [SHA-256 listesiyle](../src/agentbase/assets/skill-lock.json)
+karşılaştırır. `--with-upstream` seçeneğini çıkarırsan yalnızca yerleşik seti denetler.
+Varsayılan kullanıcı klasörlerinde beklenen becerilerin altındaki yardımcı dosyalar,
+lisanslar ve etkinleştirme ayarları da karşılaştırılır. Diğer becerilere dokunulmaz.
+Komut ağ bağlantısı kurmaz, beceri kodu çalıştırmaz ve dosya içeriğini rapora yazmaz.
+
+Eksik (`missing`), farklı (`changed`) veya güvenle okunamayan (`unsafe_or_unreadable`)
+bir kayıt çıkış kodunu 1 yapar. Bu durumda kullanmadan önce değişikliği güvenilir
+sürümle karşılaştır. Eşleşme, kodun davranışını, izinleri veya paketin kaynağını
+doğrulamaz. Yerel sunucu yalnızca 127.0.0.1 üzerinden dinler. Aynı bilgisayardaki
+programlar oturum açmadan erişebilir. Paylaşılan bilgisayarda adları açmadan önce
+[görünürlük kapsamını](office.tr.md) kontrol et.
+
+Değişiklik incelemesinde [Trail of Bits](https://github.com/trailofbits/skills)
+ve sürüm sabitlemede [OpenSSF Scorecard](https://github.com/ossf/scorecard)
+başvuru kaynaklarıdır. Güncelleme öncesinde kaynak sürümünü, lisansı, kancaları,
+yardımcı betikleri ve izin farklarını incele. Kapsam dışında kalanları ayrıca kaydet.
+
 ## Şef ajanın görevi
 
 Ana oturum, testten önce yetkili kapsamı, beklenen davranışı, kontrol kimliklerini

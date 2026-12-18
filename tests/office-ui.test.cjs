@@ -79,8 +79,33 @@ test("the same session name in two projects or providers never merges workers",(
   const groups=sessions([child,root,{...root,provider:"claude"},{...root,projectId:"B"}]);
   assert.equal(groups.length,3);
   assert.deepEqual(groups[0].rows,[root,child]);
-  assert.equal(groups[0].count,1);
+  assert.equal(groups[0].working,true);
+  assert.equal(groups[0].count,0);
+  assert.deepEqual(groups[0].agents,[child]);
   assert.equal(groups[0].name,"Arayüz");
+});
+test("sessions, quiet workers and offline snapshots never occupy desks",()=>{
+  const {sessions,teamFor,agentLabel}=require("../src/agentbase/assets/office-model.js");
+  for(const provider of ["codex","claude"]){
+    const root={provider,primary:true,id:"chat",group:"chat",sessionName:"Private chat",role:"Orchestrator",state:"working"};
+    const worker={...root,primary:false,id:"child",role:"design"};
+    const [s]=sessions([root,worker,{...worker,id:"ended",state:"done"},{...worker,id:"quiet",stale:true}]);
+    assert.equal(s.count,1);
+    assert.deepEqual(teamFor([s],true),[worker]);
+    assert.deepEqual(teamFor([s],false),[]);
+    assert.deepEqual(teamFor(sessions([{...root,stale:true}]),true),[]);
+    assert.deepEqual(teamFor(sessions([root]),true),[]);
+    assert.equal(agentLabel(worker,s),"design");
+    assert.deepEqual(teamFor(sessions([worker]),true),[worker]);
+    assert.deepEqual(teamFor(sessions([{...worker,state:"done"}]),true),[]);
+  }
+});
+test("manual and hook workers can occupy desks without a provider primary",()=>{
+  const {sessions,teamFor}=require("../src/agentbase/assets/office-model.js");
+  for(const source of ["signal","hook"]){
+    const worker={provider:"claude",source,id:"agent",role:"Tester",state:"working"};
+    assert.deepEqual(teamFor(sessions([worker]),true),[worker]);
+  }
 });
 test("dense rooms have reachable seats without scrolling the page",()=>{
   const {desks}=require("../src/agentbase/assets/office-model.js");
@@ -89,4 +114,23 @@ test("dense rooms have reachable seats without scrolling the page",()=>{
   }
   assert.equal(desks(workers.slice(0,10),1000,550,null).rows.length,10);
   assert.equal(desks(workers.slice(0,4),370,210,null).rows.length,4);
+});
+test("all visible agents and nameplates fit inside wide, narrow and full screen floors",()=>{
+  const {desks,fit}=require("../src/agentbase/assets/office-model.js");
+  for(const [width,height] of [[320,205],[390,288],[390,844],[1000,420],[1366,768],[1895,900],[740,147]]){
+    for(const n of [0,1,2,4,5,10,19]){
+      const page=desks(workers.slice(0,n),width,height,null);
+      const paged=n>page.limit;
+      const f=fit(page.rows,null,width,height,paged);
+      assert.ok(f.positions.length>=page.rows.length);
+      assert.ok(Math.abs(f.width-f.height*width/height)<=1);
+      for(const [x,y] of f.positions){
+        assert.ok(x+f.padding>=86*f.scale&&x+f.padding<=f.width-86*f.scale);
+        assert.ok(y-25*f.scale>=80&&y+56*f.scale<=f.height);
+        const below=height*(1-(y+42*f.scale)/f.height);
+        assert.ok(below>=Math.min(34,Math.max(19,width*.033))/2+(paged?Math.min(48,height*.25):0));
+        if(x===240)assert.ok(y+60*f.scale<f.rug-14);
+      }
+    }
+  }
 });

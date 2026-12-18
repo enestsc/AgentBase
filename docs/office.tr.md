@@ -12,11 +12,16 @@ agentbase office --all-projects --session-names
 ```
 
 [Ofis](http://127.0.0.1:8765/) tek sekmede çalışır. Sol panelde proje, Codex veya
-Claude ve oturum seç. Şef ve alt ajanlar konuşmanın altında görünür. Arama
-Türkçe karakterleri ve ajan adlarını destekler. Tümü düğmesi filtreyi temizler.
-Genel odada etkin ajanlar yer alır. Bir konuşmayı seçince işi biten çalışanlar da
-görünür. Dar ekranda paneli açmak için sol üstteki simgeye dokun. Fazla masalar
-için okları veya ajan şeridini kullan. Hareketler ve Uzmanlar ayrı çekmecede açılır.
+Claude ve oturum seç. Oturum adı başlıkta yer alır. Etkin oturum ve çalışan
+ajan sayıları ayrı tutulur. Açık bir konuşmada çalışan alt ajan sayısı sıfır olabilir.
+Masalarda yalnızca etkin alt ajanlar ve açıkça bildirilen çalışanlar yer alır.
+Tamamlanan ajanları oturumun altında ya da **Hareketler → Ajanlar** içinde bulabilirsin.
+Aramada Türkçe karakterleri ve ajan adlarını kullanabilirsin. Geri oku filtreyi temizler.
+
+Dar ekranda paneli sol üstteki simgeyle aç. Daha fazla masa varsa oklarla ilerle.
+Sağ üstten gündüz ve gece temaları arasında geçiş yapabilir, animasyonu duraklatabilir
+ve tam ekrana geçebilirsin. Tema tercihi tarayıcıda saklanır. Tarayıcı tam ekrana
+izin vermezse ofis pencereyi doldurur. Çıkmak için aynı simgeyi veya Esc tuşunu kullan.
 
 Pano son 24 saatte sağlayıcı başına en fazla 200 aday okur. Codex’te açık tur,
 Claude Code’da bitişi gözlenmemiş son etkinlik sayılır. Beş dakika sinyal gelmezse
@@ -32,7 +37,7 @@ Kök oturumun çalışma dizini esas alınır. Bilinen `.workspace` ve
 Mesajlar başlık olarak kullanılmaz. Ham kimlikler ve tam dizinler gönderilmez.
 
 Tek konuşma için `--current-codex` kullanılabilir. Bunu `--all-projects` ile
-birleştirmek başlatan konuşmanın bekleyen ana ajanını, açıkça bağlanmış görev
+birleştirmek başlatan konuşmanın durumunu, açıkça bağlanmış görev
 etiketlerini ve dosya adlarını da gösterir. Genel başlatıcı bu seçeneği kullanmaz.
 
 ## Odayı aç
@@ -49,7 +54,7 @@ Terminalde yazan adresi tarayıcıda aç. Varsayılan adres
 işletim sisteminden boş bir port ister. Terminali açık bırak.
 
 Ayrıntılar için masaya veya ekip listesindeki ajana tıkla.
-**Hareketi durdur** yalnızca animasyonu duraklatır.
+**Animasyonu durdur** yalnızca animasyonu duraklatır.
 Pano yaklaşık iki saniyede bir güncellenir.
 
 Yeni başlangıç bildirimi gelen ajan masaya döner.
@@ -104,7 +109,7 @@ agentbase office signal --provider codex --id ui-1 --role "Ön yüz" --state don
 ```
 
 Komutları ilgili aşamada gönder. Claude Code için `--provider claude` kullan.
-Ana ajanı da ayrı bir kimlikle bildirebilirsin. Aynı sağlayıcı, kaynak, varsa
+Elle bildirim bir çalışanı temsil eder. Aynı sağlayıcı, kaynak, varsa
 oturum ve kimlik için son bildirim geçerlidir. Farklı çalışanlara ayrı kimlikler ver.
 Kimlikte en fazla 64 harf, rakam, nokta, alt çizgi veya kısa çizgi kullan.
 Rol 64, görev etiketi 160 karakterle sınırlıdır. İstersen bildirime

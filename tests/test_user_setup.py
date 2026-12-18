@@ -1,4 +1,6 @@
 import io
+import json
+import stat
 import tempfile
 import tomllib
 import unittest
@@ -12,6 +14,50 @@ from scripts import office_launcher, stage_user
 
 
 class UserSetupTests(unittest.TestCase):
+    def test_integrity_uses_packaged_baseline_and_reports_only_expected_names(self):
+        from agentbase.integrity import verify
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            target = Path(temp) / "preview"
+            stage_user.stage(target)
+            good = verify(target)
+            self.assertTrue(good["ok"], good["blockers"])
+            self.assertEqual(good["checked"]["codex"], {"skills": len(skills()), "agents": len(roles())})
+            self.assertEqual(good["checked"]["codex"], good["checked"]["claude"])
+            extra = target / ".agents/skills/agentbase-office/private-name.txt"
+            extra.write_bytes(b"private-data")
+            removed = target / ".claude/agents/agentbase-security-verifier.md"
+            removed.unlink()
+            result = verify(target)
+            self.assertFalse(result["ok"])
+            self.assertEqual({b["reason"] for b in result["blockers"]}, {"changed", "missing"})
+            self.assertNotIn("private", json.dumps(result))
+            self.assertNotIn(str(target), str(result))
+            self.assertEqual(extra.read_bytes(), b"private-data")
+            extra.unlink()
+            self.assertTrue(verify(target, "codex")["ok"])
+            full = verify(target, "codex", with_upstream=True)
+            self.assertEqual(len(full["blockers"]), 23)
+            self.assertEqual(full["checked"]["codex"]["skills"], 44)
+
+    def test_integrity_refuses_links_and_oversized_files(self):
+        from agentbase.integrity import verify
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            target = Path(temp) / "preview"
+            stage_user.stage(target)
+            directory = target / ".agents/skills/agentbase-office"
+            with (directory / "extra").open("wb") as stream:
+                stream.truncate(5_000_000)
+            self.assertEqual(verify(target)["blockers"][0]["reason"], "unsafe_or_unreadable")
+            (directory / "extra").unlink()
+            lstat = Path.lstat
+            for mode, attributes in [(stat.S_IFLNK, 0), (stat.S_IFDIR, stat.FILE_ATTRIBUTE_REPARSE_POINT)]:
+                def linked(path, mode=mode, attributes=attributes):
+                    if path == directory:
+                        return unittest.mock.Mock(st_mode=mode, st_file_attributes=attributes)
+                    return lstat(path)
+                with patch.object(Path, "lstat", linked):
+                    self.assertEqual(verify(target)["blockers"][0]["reason"], "unsafe_or_unreadable")
+
     def test_global_roles_and_skills_do_not_pin_models_or_overwrite(self):
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
             target = Path(temp) / "preview"

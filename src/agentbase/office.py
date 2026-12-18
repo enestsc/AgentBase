@@ -249,6 +249,13 @@ def snapshot(root: Path, observer: CodexTree | OfficeHub | None = None) -> dict:
     return state
 
 
+def _local_request(headers, port: int) -> bool:
+    host = f"127.0.0.1:{port}"
+    return (headers.get_all("Host") == [host]
+            and headers.get_all("Origin") in (None, ["http://" + host])
+            and headers.get_all("Sec-Fetch-Site") in (None, ["none"], ["same-origin"]))
+
+
 def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None) -> ThreadingHTTPServer:
     if not 0 <= port <= 65535 or not root.is_dir():
         raise AgentBaseError("Use an existing project and a port in 0..65535.")
@@ -258,9 +265,7 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None)
             pass
 
         def do_GET(self):
-            host = f"127.0.0.1:{self.server.server_port}"
-            if (self.headers.get("Host") != host or self.headers.get("Origin") not in (None, "http://" + host)
-                    or self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin")):
+            if not _local_request(self.headers, self.server.server_port):
                 return self.send_error(403)
             try:
                 if self.path == "/state":
@@ -278,6 +283,9 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), fullscreen=(self)")
             self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             self.end_headers()
             self.wfile.write(body)

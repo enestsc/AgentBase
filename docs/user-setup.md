@@ -31,6 +31,24 @@ include the originals, provide these folders under a single reference directory.
 The [revision lock](../scripts/stage_user.py) contains full commit hashes. A
 shallow clone must contain the referenced commit.
 
+### Check installed files
+
+Use `agentbase security skills` for the core user install. Add `--provider codex`
+or `--provider claude` to check one host. Add `--with-upstream` for the full set.
+The offline check covers only the default user folders above. Other skill names,
+custom homes, project overrides, host permissions and the wheel itself are outside
+its scope. A mismatch exits with code 1. Inspect the diff before running that skill.
+
+Full staging with `--refs` writes a candidate `skill-lock.json` inside the new
+preview. Maintainers should review source revisions, licenses and changes to
+helpers and permissions before updating the packaged lock. Never generate the
+reference from a live installation. Each fingerprint covers relative entries and
+SHA-256 file digests with CRLF normalized to LF in UTF-8 text. Linked paths,
+special files and oversized trees are rejected. The per-entry limits are 512
+entries, depth 12, 4 MB per file and 20 MB total.
+
+### Pinned sources
+
 | Checkout folder | Project | Selection |
 |---|---|---|
 | upstream-superpowers | [Superpowers](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195) | All 15 skill directories |

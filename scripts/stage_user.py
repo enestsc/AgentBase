@@ -11,6 +11,8 @@ from pathlib import Path
 
 from agentbase.adapters import render
 from agentbase.catalog import asset, skills
+from agentbase.fs import json_text
+from agentbase.integrity import DESTINATIONS, fingerprint
 
 PACKS = {
     "upstream-superpowers": ("obra/superpowers", "522986dabe61efd8bee711a6ffe30df679cf6195", None),
@@ -85,10 +87,27 @@ def stage(root, refs=None):
         write(root/path, body)
         if any(f"/agentbase-{name}/" in path for name in ("test-driven-development", "verification-before-completion", "systematic-debugging")):
             write((root/path).with_name("LICENSE.md"), asset("superpowers-license.md"))
+    write(root/".agents/skills/agentbase-office/agents/openai.yaml", """interface:
+  display_name: "AgentBase Ofis"
+  short_description: "Codex ve Claude ekiplerini tek ofiste izle"
+  default_prompt: "$agentbase-office ile tüm projelerde çalışan ajanları tek ekranda göster."
+""")
     print("AgentBase", len(skills()))
     if refs:
         for folder, args in PACKS.items():
             upstream(root, refs / folder, *args)
+
+
+def write_lock(preview):
+    lock = {}
+    for provider, targets in DESTINATIONS.items():
+        lock[provider] = {}
+        for kind, directory in targets.items():
+            lock[provider][kind] = {
+                path.name: fingerprint(preview, directory, path.name)
+                for path in sorted((preview / directory).iterdir(), key=lambda p: p.name)
+            }
+    write(preview / "skill-lock.json", json_text(lock))
 
 
 if __name__ == "__main__":
@@ -97,3 +116,5 @@ if __name__ == "__main__":
     parser.add_argument("--refs", type=Path, help="Directory of pinned optional Git checkouts")
     args = parser.parse_args()
     stage(args.output, args.refs)
+    if args.refs:
+        write_lock(args.output)

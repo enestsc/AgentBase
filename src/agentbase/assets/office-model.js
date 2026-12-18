@@ -16,6 +16,33 @@ const OfficeModel = (() => {
     return {columns,positions,scale,height,seats:rows,
       selected:rows.some(a=>key(a)===selected)?selected:rows.length?key(rows[0]):null};
   }
+  // Size the virtual floor to the viewport. Keep pixel art and hit targets
+  // in the same coordinates as the side walls and the walkways expand.
+  function fit(rows,selected,width,height,paged=false){
+    const plan=room(rows,selected,width);
+    const available=height-(paged?Math.min(48,height*.25):0);
+    const aspect=width/available;
+    const tall=aspect<1.1;
+    const n=Math.max(rows.length,aspect<1.8?4:2);
+    const columns=tall?1:plan.columns;
+    const levels=Math.ceil(n/columns);
+    const scale=tall?Math.min(1.45,6/levels):plan.scale;
+    // Odd grids need an aisle below the center desk for the cat.
+    const aisle=columns%2?28:0;
+    const minHeight=86+(levels*92+18)*scale+aisle;
+    const area=Math.ceil(Math.max(minHeight,(tall?346:480)/aspect));
+    const sceneHeight=Math.ceil(area*height/available);
+    const sceneWidth=Math.round(sceneHeight*width/height);
+    const padding=(sceneWidth-480)/2;
+    const span=tall?0:Math.min(520,sceneWidth-52);
+    const stride=(area-86-20*scale-aisle)/levels;
+    const positions=Array.from({length:n},(_,i)=>[
+      240+((i%columns+.5)/columns-.5)*span,
+      86+stride*(Math.floor(i/columns)+.5)-14*scale
+    ]);
+    const rug=sceneHeight-(aisle||paged?12:34);
+    return {...plan,columns,positions,scale,height:sceneHeight,width:sceneWidth,padding,rug};
+  }
   const fold = text => text.normalize("NFD").replace(/\p{Mark}/gu,"").toLowerCase().replaceAll("ı","i");
   function search(rows, text) {
     const words=fold(text.trim()).split(/\s+/);
@@ -67,9 +94,18 @@ const OfficeModel = (() => {
       session.projectId=root.projectId;
       session.provider=root.provider;
       session.name=root.sessionName||"Oturum";
-      session.count=session.rows.filter(a=>active(a,true)).length;
+      // Provider roots describe conversations. Hook and manual records describe workers.
+      session.agents=session.rows.filter(a=>!a.primary);
+      session.working=session.rows.some(a=>active(a,true));
+      session.count=session.agents.filter(a=>active(a,true)).length;
     }
     return result;
+  }
+  const teamFor=(groups,online)=>groups.flatMap(s=>s.agents).filter(a=>active(a,online));
+  function agentLabel(a,session){
+    if(a.role&&a.role!=="Subagent")return a.role;
+    const ids=session.agents.filter(b=>!b.role||b.role==="Subagent").map(key).sort();
+    return "Alt ajan "+(ids.indexOf(key(a))+1);
   }
   function desks(rows,width,height,selected){
     const columns=Math.max(2,Math.min(5,Math.floor(width/175)));
@@ -78,6 +114,6 @@ const OfficeModel = (() => {
     const start=Math.floor(index/limit)*limit;
     return {start,limit,rows:rows.slice(start,start+limit)};
   }
-  return {key,active,isPast,room,search,visible,move,palette,sessions,desks};
+  return {key,active,isPast,room,search,visible,move,palette,sessions,desks,teamFor,agentLabel,fit};
 })();
 if(typeof module!=="undefined")module.exports=OfficeModel;

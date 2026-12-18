@@ -10,8 +10,8 @@ AgentBase bir çıkarım (inference) çerçevesi değildir; mevcut ajan çalış
 
 `agentbase office --all-projects --session-names` komutunu bir kez çalıştır ve
 [canlı ofisi](http://127.0.0.1:8765/) aç. Tek ekrandaki sol panelde **proje → sağlayıcı → oturum → ajan**
-sırasını izle. Genel görünüm etkin ekibi, oturum seçimi o konuşmanın tamamlanan
-ajanlarını da gösterir. Son 24 saatin kayıtları ve etkin sayısı ayrıdır. Masa sayısı
+sırasını izle. Oturumun adı başlıkta, çalışan ajanların rolleri masalarda görünür.
+Tamamlanan ajanları oturumu seçerek yan panelde ve geçmişte bulabilirsin. Masa sayısı
 eşzamanlı çalışma sınırını belirlemez. Başlıkların aynı makinede görünmesini
 istemiyorsan `--session-names` seçeneğini çıkar. Yerel portta ayrıca kimlik doğrulama yoktur.
 [Ofis rehberi](docs/office.tr.md) proje, konuşma ve kanca seçeneklerini açıklar.
@@ -28,6 +28,11 @@ isteğe bağlı 23 özgün beceri eklenebilir. Dış kaynakların kancaları oto
 | [Nutlope · Hallmark](https://github.com/Nutlope/hallmark) | Özgün Hallmark becerisi ve yardımcı dosyaları. [Ürüne özgü tasarım](docs/design.tr.md) için ayrıca yerleşik inceleme becerileri bulunur. |
 | [Multica · Andrej Karpathy Skills](https://github.com/multica-ai/andrej-karpathy-skills) | Özgün karpathy-guidelines becerisi. Yerleşik iş akışı kapsam, varsayım ve kanıt kontrollerini içerir. |
 | [Cloudflare · Security Audit Skill](https://github.com/cloudflare/security-audit-skill) | Yöntem referansı. AgentBase’in kendi [savunma kontrolleri](docs/security-controls.md) ayrı inceleme, izole regresyon ve bağımsız doğrulamayı destekler. |
+| [Trail of Bits · Skills](https://github.com/trailofbits/skills), [OpenSSF Scorecard](https://github.com/ossf/scorecard), [OWASP ASVS](https://github.com/OWASP/ASVS) | Değişiklik incelemesi, bağımlılık sürümlerini sabitleme ve kontrol gereksinimleri için başvuru kaynakları. Bu depolardan araç kurulmaz. |
+
+Tam kullanıcı kurulumunu çevrimdışı denetlemek için `agentbase security skills --with-upstream`
+çalıştır. Yalnızca yerleşik beceriler ve roller için bu seçeneği çıkar.
+[Denetim kapsamı ve sınırları](docs/security-controls.md) hangi dosyaların kontrol edildiğini açıklar.
 
 ## Kurulum
 
@@ -72,6 +77,7 @@ agentbase roles | skills            rolleri / skill'leri listeler
 agentbase orchestrate frontend --goal "Sayfa mobilde kullanılabiliyor" --read spec.md --write src/ui
 agentbase office                    isteğe bağlı yerel çalışma odasını açar
 agentbase security check --file report.json --revision REV --require ID
+agentbase security skills [--provider codex|claude|both] [--with-upstream]
 agentbase uninstall [--dry-run] [--purge]   yönetilen dosya/blokları kaldırır; --purge .agentbase durumunu da siler
 agentbase configure --mode sequential|safe-parallel
 agentbase context ...              bütçeli dosya getirme (tahmini boyut)

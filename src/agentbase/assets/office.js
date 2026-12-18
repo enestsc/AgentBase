@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const stage = $("scene"), c = stage.getContext("2d");
 const colors = ["#66f4cf","#ffb364","#da93ff","#83c9ff","#ffa6ba","#c8e680","#ffdf79","#8ba4ff"];
-let floor=OfficeModel.room([],null,480);
+let floor=OfficeModel.fit([],null,480,284);
 let palette=new Map();
 const agentColor=a=>colors[palette.get(key(a))];
 const statuses = {working:"Çalışıyor",blocked:"Engellendi",review:"İncelemede",done:"Tamamlandı",
@@ -62,10 +62,23 @@ function plant(x,y,n){
   }
 }
 function room(t){
-  box(0,0,480,floor.height,"#343254");
+  const edge=Math.ceil(Math.max(0,floor.padding));
+  const wall=day?"#937c8e":"#343254";
+  box(-edge,0,480+edge*2,floor.height,wall);
+  // In wide rooms, extend the backdrop with bookcases on both sides.
+  for(let x=0;x<edge;x+=54)for(const left of [-54-x,480+x]){
+    box(left+3,7,48,72,"#1c1d39");
+    for(let j=0;j<3;j++){
+      for(let k=0;k<6;k++){
+        const h=8+(j*5+k*11)%9;
+        box(left+7+k*7,29+22*j-h,6,h,["#7873aa","#c48371","#609c9c","#8874a6"][(j+k)%4]);
+      }
+      box(left+3,29+22*j,48,3,"#8f6881");
+    }
+  }
   // Backlit window and a layered evening skyline.
   const sky=c.createLinearGradient(0,0,0,80);
-  sky.addColorStop(0,day?"#62abde":"#383782");sky.addColorStop(.53,day?"#9de7f8":"#ac65aa");sky.addColorStop(1,day?"#ffe9bf":"#ffad7e");
+  sky.addColorStop(0,day?"#62abde":"#302766");sky.addColorStop(.53,day?"#9de7f8":"#9259a2");sky.addColorStop(1,day?"#ffe9bf":"#ffad7e");
   box(58,0,364,79,sky);
   if(!day)for(let i=0;i<43;i++){
     const x=59+(i*127)%360,y=(i*i*7)%51;
@@ -98,11 +111,14 @@ function room(t){
   }
   c.restore();
   for(let x=58;x<=418;x+=60){box(x,0,5,80,"#1c1e42");box(x,0,1,80,"#676194")}
-  box(58,75,365,5,"#af8cb2");box(0,80,480,6,"#1a1a36");
-  box(0,86,480,floor.height-86,day?"#8d788d":"#51476b");
+  box(58,75,365,5,"#af8cb2");box(-edge,80,480+2*edge,6,day?"#674655":"#1a1a36");
+  const wood=day?["#b88677","#ffd3a2","#bd917e","#efb997"]:["#343052","#5c5278","#40395e","#51486a"];
+  box(-edge,86,480+edge*2,floor.height-86,day?"#e0ab88":"#494263");
   for(let y=87;y<floor.height;y+=13){
-    box(0,y,480,1,"#383552");box(0,y+1,480,1,"#66567d");
-    for(let x=(y*7)%51;x<480;x+=54){box(x,y,1,13,"#413d62");box(x+4,y+7,15,1,"#5b5176")}
+    box(-edge,y,480+edge*2,1,wood[0]);box(-edge,y+1,480+edge*2,1,wood[1]);
+    for(let x=(y*7)%51-54*Math.ceil(edge/54);x<480+edge;x+=54){
+      box(x,y,1,13,wood[2]);box(x+4,y+7,15,1,wood[3]);
+    }
   }
   for(let x=66;x<415;x+=60){
     for(let j=0;j<54;j++)box(x-Math.floor(j/2),86+j,52,1,day?"#ffd39f32":"#ffb6b016");
@@ -124,13 +140,24 @@ function room(t){
     box(x-7,27,16,3,"#ffce83");box(x-3,30,8,2,"#fff4aa");
     const g=c.createRadialGradient(x,29,1,x,29,27);g.addColorStop(0,"#ffda7b80");g.addColorStop(1,"#ffb43900");box(x-28,8,56,50,g);
   }
-  for(const x of [28,452]){plant(x,113,26);plant(x,floor.height-39,23)}
+  for(const x of [28-edge,452+edge]){
+    plant(x,113,26);
+    if(floor.height>228)plant(x,floor.height-36,23);
+  }
+  for(const x of [143,321]){
+    box(x,71,14,8,"#583650");box(x+1,72,12,6,"#dc805d");box(x-1,70,16,2,"#ffc48b");
+    for(let i=0;i<5;i++){
+      const y=60+(i%3)*2;
+      box(x-2+i*4,y,4,70-y,i%2?"#249d86":"#39be97");
+      box(x-2+i*4,y,4,2,"#99eabb");
+    }
+  }
   if(floor.columns===2){
   box(207,91,66,21,"#32263f");box(210,88,60,20,"#93616e");box(212,89,56,7,"#cc8880");
   for(let i=0;i<3;i++)box(214+i*18,98,15,8,"#6d465c");
   plant(225,93,18);box(247,70,14,20,"#1a243b");box(249,72,10,8,"#88dacd");box(252,85,5,4,"#f8d5a0");
   }
-  const rug=floor.height-34;
+  const rug=floor.rug;
   box(213,rug-9,54,18,"#31304e");box(215,rug-11,50,19,"#a96f80");box(218,rug-9,44,15,"#70496d");
   for(let j=0;j<8;j++)for(const x of [211,265])box(x,rug-9+j*2,4,1,"#ffc583");
   for(let i=0;i<floor.positions.length;i++){
@@ -138,23 +165,35 @@ function room(t){
     c.save();c.translate(x,y);c.scale(floor.scale,floor.scale);desk(i,t);c.restore();
   }
   // A sleepy ginger cat on the walkway.
-  c.save();c.translate(0,floor.height-284);
+  c.save();c.translate(0,rug-250);
   box(222,251,34,5,"#29234688");box(228,242,22,10,"#e58659");box(226,239,14,12,"#ffc277");
   box(226,236,3,5,"#f58b5f");box(237,236,3,5,"#f58b5f");box(228,244,3,1,"#643d4a");box(235,244,3,1,"#643d4a");
+  const nap=t%32;
+  if(!team.length&&nap<26){
+    const y=232-Math.floor(nap/3);
+    for(const [u,v] of [[240,y],[247,y-7]]){
+      box(u,v,5,1,"#fff2d7");box(u+3,v+1,1,1,"#fff2d7");box(u+2,v+2,1,1,"#fff2d7");box(u+1,v+3,1,1,"#fff2d7");box(u,v+4,5,1,"#fff2d7");
+    }
+  }
   box(230,248,17,4,"#ffe6bc");box(246,246,9,4,"#e58659");box(253,243+(t%18<9?0:2),3,6,"#ffa964");c.restore();
 }
 function desk(i,t){
   const x=0,y=0,a=team[i], selectedHere=a&&key(a)===selected;
   const color=a?agentColor(a):"#8186a5",busy=a&&active(a);
   const b=(dx,dy,w,h,col)=>box(x+dx,y+dy,w,h,col);
-  b(-83,-1,166,57,selectedHere?color:"#302b4d");b(-81,1,162,53,selectedHere?"#285062":"#383554");
+  b(-86,1,171,59,"#17132836");b(-80,60,160,2,"#17132825");
+  b(-83,-1,166,57,selectedHere?color:day?"#995f5c":"#302b4d");b(-81,1,162,53,selectedHere?"#285062":day?"#ba756b":"#383554");
   b(-78,4,156,47,"#22224255");
   b(-63,11,126,31,"#1a1935");b(-60,16,7,31,"#161b36");b(53,16,7,31,"#161b36");
   b(-66,8,132,25,"#311f3e");b(-65,8,130,20,"#af6e65");b(-65,9,130,3,"#ffc193");
   b(-65,26,130,4,"#744255");b(-65,26,130,1,"#f39575");
   b(-55,19,24,2,"#583f57");b(-52,9,18,10,"#242140");b(-46,3,6,13,"#444164");
   b(-61,-11,37,24,"#181935");b(-59,-9,33,18,"#3f486b");b(-57,-8,29,15,"#182844");
-  for(let j=0;j<4;j++)b(-55,-6+j*3,5+(j*7+(busy?t:6))%20,1,j%2?color:"#b49feb");
+  if(!a){
+    // Sleeping monitors have no code or activity cues.
+    b(-48,-4,11,7,"#3d526e");b(-47,-3,9,5,"#182844");b(-44,4,4,1,"#7182a3");
+    b(-32,11,3,1,"#ffbc72");
+  }else for(let j=0;j<4;j++)b(-55,-6+j*3,5+(j*7+(busy?t:6))%20,1,j%2?color:"#b49feb");
   b(-22,-6,44,27,"#1a1d3a");b(-19,-4,38,19,"#464568");
   if(a)bot(c,x,y-1,color,(t+i*7)%48===0?1:3,busy&&t%6<3?-1:0);
   if(a&&busy){
@@ -180,6 +219,34 @@ function desk(i,t){
 function element(tag,txt,cls){
   const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el;
 }
+const icons={
+  panel:"M4 4H20Q21 4 21 5V19Q21 20 20 20H4Q3 20 3 19V5Q3 4 4 4ZM9 4V20",
+  activity:"M2 12H7L10 4L14 20L17 12H22",
+  people:"M3 20V18A5 5 0 0 1 8 13H10A5 5 0 0 1 15 18V20M12.5 7.5A3.5 3.5 0 1 1 5.5 7.5A3.5 3.5 0 0 1 12.5 7.5M16 4.5A3.5 3.5 0 0 1 16 11M17.5 13.5Q21 14.5 21 19",
+  back:"M20 12H4M11 5L4 12L11 19",
+  close:"M6 6L18 18M18 6L6 18",
+  search:"M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L21 21",
+  sun:"M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.5 6.5M17.5 17.5L19 19M5 19L6.5 17.5M17.5 6.5L19 5",
+  moon:"M20.8 14A9 9 0 0 1 10 3.2A9 9 0 1 0 20.8 14Z",
+  pause:"M9 5V19M15 5V19",play:"M7 4L20 12L7 20Z",
+  expand:"M9 4H4V9M15 4H20V9M4 15V20H9M15 20H20V15",
+  shrink:"M4 9H9V4M15 4V9H20M4 15H9V20M15 20V15H20",
+  left:"M14 6L8 12L14 18",right:"M9 6L15 12L9 18",
+  folder:"M3 6Q3 4 5 4H10L13 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18ZM4 10H20",
+  layers:"M12 3L22 8L12 13L2 8ZM2 12L12 17L22 12M2 16L12 21L22 16",
+  desk:"M4 4H20V16H4ZM12 16V20M8 20H16M8 10H16",
+  bot:"M4 9Q4 7 6 7H18Q20 7 20 9V17Q20 19 18 19H6Q4 19 4 17ZM12 7V3H10M8.5 12V14M15.5 12V14M2 12V14M22 12V14",
+  chat:"M5 4H19Q21 4 21 6V15Q21 17 19 17H10L4 21V17Q3 17 3 15V6Q3 4 5 4Z"
+};
+function glyph(name){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const path=document.createElementNS(svg.namespaceURI,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("class","glyph "+name);path.setAttribute("d",icons[name]);svg.append(path);
+  return svg;
+}
+for(const el of document.querySelectorAll("[data-icon]"))el.prepend(glyph(el.dataset.icon));
+for(const id of ["browse","session","past"])$(id).append(glyph("right"));
 const defaultInfo=$("info").textContent;
 let sessions=[],members=[],view={},folded=new Set(),pageState;
 const mobile=matchMedia("(max-width: 840px)");
@@ -187,8 +254,7 @@ const world=stage.closest(".world");
 const groupOf=a=>sessions.find(s=>s.rows.includes(a));
 const providerName=id=>id==="codex"?"Codex":"Claude";
 const sessionTitle=s=>s.name==="Oturum"?"Oturum · "+recentTime(s.last):s.name;
-const memberName=a=>a.role==="Subagent"?"Alt ajan "+(groupOf(a)?.rows.filter(b=>!b.primary).indexOf(a)+1):title(a);
-const deskName=a=>a.projectId&&a.primary?sessionTitle(groupOf(a)):memberName(a);
+const memberName=a=>a.primary?"Oturum":a.role==="Subagent"||!a.role?OfficeModel.agentLabel(a,groupOf(a)):title(a);
 function button(label,cls,action,pressed){
   const b=element("button",null,cls);
   b.append(element("span",label));b.title=label;b.onclick=action;
@@ -203,7 +269,7 @@ function panel(open){
   $("office").inert=mobile.matches&&open;
   if(!open&&$("panel").contains(document.activeElement))$("toggle").focus();
 }
-mobile.onchange=()=>panel(!mobile.matches);
+mobile.onchange=()=>panel(!expanded&&!mobile.matches);
 panel(!mobile.matches);
 $("toggle").onclick=()=>{panel($("panel").inert);if(!$("panel").inert)$("query").focus()};
 $("veil").onclick=$("closePanel").onclick=()=>panel(false);
@@ -225,26 +291,31 @@ function choose(a){
 }
 function renderTree(){
   const tree=$("tree"),scroll=tree.scrollTop;
-  const query=$("query").value;
+  const query=$("query").value.trim();
   const prev=tree.contains(document.activeElement)?document.activeElement.dataset.ref:null;
   tree.replaceChildren();
   const add=(b,id)=>{b.dataset.ref=id;tree.append(b)};
-  const main=button(data.hub?"Tüm projeler":"Tüm ajanlar","all",()=>{$("query").value="";navigate()},!view.project&&!view.session);
-  main.append(element("b",online?dataRows().filter(active).length:"–"));add(main,"all");
-  const results=OfficeModel.search(sessions.map(s=>({s,label:[s.project,providerName(s.provider),sessionTitle(s),...s.rows.map(memberName)].join(" ")})),query).map(r=>r.s);
+  const main=button(data.hub?"Tüm projeler":"Tüm oturumlar","all",()=>{$("query").value="";navigate()},!view.project&&!view.provider&&!view.session);
+  main.prepend(glyph("layers"));main.append(element("small",sessions.length+" oturum"));add(main,"all");
+  const results=OfficeModel.search(sessions.map(s=>({s,label:[s.project,providerName(s.provider),sessionTitle(s),...s.agents.map(memberName)].join(" ")})),query).map(r=>r.s);
   function branch(label,cls,id,onClick,chosen,subset){
     const row=element("div",null,"branch "+cls);
     const closed=folded.has(id)&&!query;
-    const toggle=button(closed?"›":"⌄","fold",()=>{
+    const toggle=element("button",null,"fold");
+    toggle.append(glyph("right"));
+    toggle.onclick=()=>{
       if(closed)folded.delete(id);else folded.add(id);
       renderTree();
-    });
-    toggle.setAttribute("aria-expanded",!closed);toggle.setAttribute("aria-label",label+" grubunu "+(closed?"aç":"kapat"));
+    };
+    toggle.setAttribute("aria-expanded",!closed);
+    toggle.setAttribute("aria-label",label+" grubunu "+(closed?"aç":"kapat"));
     toggle.dataset.ref="fold"+id;toggle.disabled=!!query;
     const b=button(label,"group",onClick,chosen);b.dataset.ref="group"+id;
-    const count=subset.reduce((n,s)=>n+s.count,0);
-    if(count&&online)b.append(element("b",count+" etkin"));
-    b.append(element("small",subset.length+" oturum"));
+    if(cls==="folder")b.prepend(glyph("folder"));
+    const count=online?subset.filter(s=>s.working).length:0;
+    const note=element("small",subset.length.toString());
+    note.setAttribute("aria-label",subset.length+" oturum");
+    b.append(note);b.title=label+" · "+subset.length+" oturum"+(count?" · "+count+" etkin":"");
     row.append(toggle,b);tree.append(row);return !closed;
   }
   const projects=[...new Map(results.map(s=>[s.projectId,s.project])).entries()];
@@ -257,18 +328,18 @@ function renderTree(){
       if(!branch(providerName(source),source,pid+source,()=>navigate({project:pid,provider:source}),view.project===pid&&view.provider===source&&!view.session,items))continue;
       for(const s of items){
         const current=view.session===s.identity;
-        const name=data.hub?sessionTitle(s):s.rows[0].task||title(s.rows[0]);
+        const name=data.hub?sessionTitle(s):s.rows[0].task||(data.native?"Bu oturum":title(s.rows[0]));
         const b=button(name,"chat",()=>selectSession(s),current);
-        b.dataset.tone=s.count&&online?"live":"done";
-        const children=s.rows.filter(a=>a.primary===false).length;
-        const stamp=children?children+" alt":time(s.last).slice(0,5);
-        b.append(element("small",stamp));b.title=name+" · "+s.rows.length+" ajan · "+recentTime(s.last);
+        b.dataset.tone=s.working&&online?"live":"done";
+        const stamp=online&&s.count?s.count+" ajan":time(s.last).slice(0,5);
+        b.append(element("small",stamp));b.title=name+" · "+s.agents.length+" ajan · "+recentTime(s.last);
         add(b,s.identity);
-        if(current||s.rows.length>1&&s.count&&(!view.session||query)){
-          for(const a of s.rows){
-            const agent=button(memberName(a),"worker",()=>selectSession(s,a),selected===key(a));
-            agent.dataset.tone=tone(a);agent.append(element("small",status(a)));add(agent,key(a));
-          }
+        for(const a of s.agents){
+          if(!current&&!active(a))continue;
+          const pick=()=>{selectSession(s,a);if(!active(a))showWorkers(a)};
+          const agent=button(memberName(a),"worker",pick,selected===key(a));
+          agent.prepend(glyph("bot"));
+          agent.dataset.tone=tone(a);agent.append(element("small",status(a)));add(agent,key(a));
         }
       }
     }
@@ -283,7 +354,11 @@ function renderTree(){
     if(p.truncated)notices.push(name+" · son 200 kayıt");
     if(p.skipped)notices.push(name+" · "+p.skipped+" okunamadı");
   }
-  $("coverage").textContent=notices.join(" · ")||"Yeşil nokta etkin ajanı gösterir";
+  $("coverage").replaceChildren();
+  if(notices.length)$("coverage").textContent=notices.join(" · ");
+  else for(const [tone,label] of [["live","Etkin oturum"],["done","Geçmiş"]]){
+    const legend=element("span",label);legend.dataset.tone=tone;$("coverage").append(legend);
+  }
 }
 function renderRecent(){
   const list=$("recentList"),focused=document.activeElement.dataset.ref;
@@ -291,7 +366,7 @@ function renderRecent(){
   for(const s of sessions.slice(0,6)){
     const b=button(sessionTitle(s),"recent",()=>selectSession(s),view.session===s.identity);
     b.dataset.ref="recent"+s.identity;
-    b.dataset.tone=s.count&&online?"live":"done";
+    b.dataset.tone=s.working&&online?"live":"done";
     b.append(element("small",[s.project,providerName(s.provider),recentTime(s.last)].filter(Boolean).join(" · ")));
     list.append(b);
     if(focused===b.dataset.ref)b.focus({preventScroll:true});
@@ -304,24 +379,24 @@ function fitFloor(){
   if(!width||!height)return;
   pageState=OfficeModel.desks(members,width,height,selected);
   team=pageState.rows;
-  floor=OfficeModel.room(team,selected,width);
-  const canvasWidth=Math.min(width,height*540/floor.height);
-  const canvasHeight=Math.min(height,canvasWidth*floor.height/416);
-  stage.parentElement.style.width=canvasWidth+"px";
-  stage.parentElement.style.height=canvasHeight+"px";
-  const ratio=1/floor.scale;
-  stage.width=Math.round(480*ratio);stage.height=Math.round(floor.height*ratio);
-  c.setTransform(ratio,0,0,stage.height/floor.height,0,0);
+  floor=OfficeModel.fit(team,selected,width,height,members.length>pageState.limit);
+  const ratio=Math.max(1,1/floor.scale);
+  stage.width=Math.round(floor.width*ratio);stage.height=Math.round(floor.height*ratio);
+  c.setTransform(stage.width/floor.width,0,0,stage.height/floor.height,floor.padding*stage.width/floor.width,0);
+  stage.parentElement.querySelector(".sign").style.top=22/floor.height*100+"%";
+  $("cat").style.bottom=(floor.height-floor.rug+4)/floor.height*100+"%";
+  $("cat").style.width=42/floor.width*100+"%";
+  $("cat").style.height=28/floor.height*100+"%";
   const names=$("names"),last=document.activeElement.closest(".tag")?.dataset.key;
   names.replaceChildren();
   team.forEach((a,i)=>{
     const [x,y]=floor.positions[i];
-    const b=button(deskName(a),"tag",()=>choose(a),key(a)===selected);
+    const b=button(memberName(a),"tag",()=>choose(a),key(a)===selected);
     b.dataset.tone=tone(a);b.dataset.key=key(a);
-    b.title=[origin(a),deskName(a),memberName(a),status(a)].join(" · ");
+    b.title=[memberName(a),provider(a),status(a)].join(" · ");
     b.setAttribute("aria-label",b.title);
-    b.style.width=76/floor.columns+"%";
-    b.style.left=x/480*100+"%";b.style.top=(y+42*floor.scale)/floor.height*100+"%";
+    b.style.width=Math.min(86,166*floor.scale/floor.width*100)+"%";
+    b.style.left=(x+floor.padding)/floor.width*100+"%";b.style.top=(y+42*floor.scale)/floor.height*100+"%";
     names.append(b);
     if(key(a)===last)b.focus({preventScroll:true});
   });
@@ -334,25 +409,6 @@ function fitFloor(){
 new ResizeObserver(()=>{if(data)fitFloor()}).observe(world);
 $("prev").onclick=()=>choose(members[pageState.start-pageState.limit]);
 $("next").onclick=()=>choose(members[pageState.start+pageState.limit]);
-function renderCrew(){
-  const list=$("crew"),scroll=list.scrollLeft,last=document.activeElement.closest(".card")?.dataset.key;
-  list.replaceChildren();
-  for(const a of members){
-    const b=button(a.projectName||provider(a),"card",()=>choose(a),selected===key(a));
-    b.dataset.key=key(a);b.dataset.tone=tone(a);
-    const icon=element("canvas");icon.width=icon.height=44;bot(icon.getContext("2d"),22,22,agentColor(a),3);
-    b.prepend(icon);b.append(element("small",provider(a)+" · "+memberName(a)));
-    b.title=deskName(a)+" · "+status(a);list.append(b);
-    if(key(a)===last)b.focus({preventScroll:true});
-  }
-  if(!members.length)list.append(element("p","Etkin ajan yok. Projelerden bir oturum seçerek son ekibini görebilirsin.","empty"));
-  list.scrollLeft=scroll;
-  const current=list.querySelector('[aria-pressed="true"]');
-  if(current){
-    const outer=list.getBoundingClientRect(),inner=current.getBoundingClientRect();
-    list.scrollLeft+=Math.min(0,inner.left-outer.left)+Math.max(0,inner.right-outer.right);
-  }
-}
 let roleSelection="",roleSignature="";
 function renderRoles(){
   const signature=JSON.stringify(data.roles);
@@ -411,8 +467,7 @@ function render(){
   sessions=OfficeModel.sessions(all);
   const groups=sessions.filter(s=>(!view.project||s.projectId===view.project)&&(!view.provider||s.provider===view.provider)&&(!view.session||s.identity===view.session));
   const subset=groups.flatMap(s=>s.rows);
-  const present=subset.filter(a=>!OfficeModel.isPast(a,hub));
-  members=view.session||view.project&&!present.length?subset:present;
+  members=OfficeModel.teamFor(groups,online);
   if(!members.some(a=>key(a)===selected)){
     const first=members.find(active)||members[0];selected=first?key(first):null;
   }
@@ -423,21 +478,33 @@ function render(){
   $("reset").hidden=!view.project&&!view.session&&!view.provider;
   $("window").textContent=hub?"Son 24 saat":"Bu proje";
   document.title="AgentBase • "+(hub?"Canlı ofis":"Çalışma odası");
-  const n=subset.filter(active).length;
+  $("breadcrumb").hidden=!view.session||!group||!hub;
+  $("breadcrumb").textContent=group?[group.project,providerName(group.provider)].filter(Boolean).join("  /  "):"";
+  const primary=group?.rows.find(r=>r.primary);
+  const sessionInfo=view.session?(primary?"Oturum · "+status(primary):""):(groups.filter(s=>s.working).length+" etkin oturum");
   $("stats").textContent=!online?"Bağlantı yok · Son kayıtlar":native&&!live.ready?"Oturum verisi alınamadı":
-    n+" etkin · "+(view.session?subset.length+" ajan":groups.length+" oturum · "+subset.length+" ajan")+(live?.truncated?" · İlk 200 kayıt":"");
+    [sessionInfo,members.length+" çalışan ajan",live?.truncated?"İlk 200 kayıt":""].filter(Boolean).join("  ·  ");
   palette=OfficeModel.palette(members,palette,colors.length);
-  renderTree();renderCrew();renderRecent();renderRoles();fitFloor();
+  renderTree();renderRecent();renderRoles();fitFloor();
   const a=members.find(r=>key(r)===selected);
+  $("spotlight").textContent=a?[memberName(a),provider(a),a.projectName].filter(Boolean).join(" · "):"";
   const portrait=$("portrait"),ctx=portrait.getContext("2d");
-  portrait.hidden=!a;
-  if(a){box(0,0,44,44,"#111630",ctx);bot(ctx,22,22,agentColor(a),3)}
-  $("focus").textContent=a?memberName(a):"Ofis sessiz";
+  portrait.hidden=!a;$("vacant").hidden=!!a;
+  if(a){ctx.clearRect(0,0,44,44);bot(ctx,22,22,agentColor(a),3)}
+  const workerCount=groups.reduce((n,s)=>n+s.agents.length,0);
+  const msg=!online?"Bağlantı kesildi":workerCount?"Çalışan ajan yok":"Masalar boş";
+  const details=!online?"Son kayıtlar korunuyor. Bağlantı yeniden deneniyor.":
+    view.session&&!group?"Bu oturum son 24 saatlik görünümden çıktı.":
+    view.session&&!workerCount?"Bu oturumda alt ajan kaydı yok.":
+    workerCount?"Önceki ajanların durumlarını geçmişten inceleyebilirsin.":"Ajanlar çalışmaya başladığında burada görünür.";
+  $("focus").textContent=a?memberName(a):msg;
   $("signal").textContent=a?provider(a)+" · "+status(a)+" · "+recentTime(a.last||a.at):"";
-  $("assignment").textContent=a?(hub?a.projectName+" › "+sessionTitle(groupOf(a))+(a.task?" · "+a.task:""):summary(a)):"Yeni bir etkinlik algılandığında masalar güncellenir.";
+  $("assignment").textContent=a?(hub?a.projectName+" › "+sessionTitle(groupOf(a))+(a.task?" · "+a.task:""):summary(a)):details;
   $("assignment").title=$("assignment").textContent;
   $("session").hidden=!a||!hub||!!view.session;
   $("session").onclick=()=>selectSession(groupOf(a),a);
+  $("past").hidden=!workerCount||!$("session").hidden||workerCount===members.length;
+  $("past").onclick=()=>showWorkers();
   const matches=row=>!view.session&&!view.provider||subset.some(s=>key(s)===key(row)||s.group&&s.group===row.group);
   $("tasks").hidden=native||hub;$("edits").hidden=hub&&!data.combined;
   if($(tab).hidden){tab="events";for(const id of tabs)$(id).setAttribute("aria-pressed",id===tab)}
@@ -449,18 +516,26 @@ function render(){
   if(edit)$("fileInfo").replaceChildren(element("span",(edit.source==="hook"?"Son düzenleme olayı":"Son bildirilen dosya")+" · "+time(edit.at)),element("code",edit.file));
   const log=$("log");log.replaceChildren();
   const tasks=tab==="tasks";
-  const rows=tab==="edits"?edits:hub?[...subset].sort((a,b)=>b.last-a.last).slice(0,20):tasks?data.claims:native?live?.events||[]:data.events.filter(matches);
-  $("note").textContent=data.combined&&tab==="edits"?"Bu oturum · Bildirilen dosyalar":hub?"Son 20 kayıt":tasks?"Proje planı · oturum sinyali içermez":tab==="edits"?"Dosya adı · içerik kaydedilmez":native?"Bu oturum · Son turlar":"Son bildirimler";
-  if(!rows.length)log.append(element("p",tasks?"Kayıtlı görev yok.":tab==="edits"?"Dosya bildirimi yok. Ajanlar --file ile üzerinde çalıştıkları dosyayı bildirebilir.":"Henüz bildirim yok.","empty"));
+  const workers=tab==="workers";
+  const rows=workers?groups.flatMap(s=>s.agents).sort((a,b)=>(b.last||b.at)-(a.last||a.at)):
+    tab==="edits"?edits:hub?[...subset].sort((a,b)=>b.last-a.last).slice(0,20):tasks?data.claims:native?live?.events||[]:data.events.filter(matches);
+  $("note").textContent=workers?"Seçili kapsam · "+rows.length+" ajan":data.combined&&tab==="edits"?"Bu oturum · Bildirilen dosyalar":hub?"Son 20 kayıt":tasks?"Proje planı · oturum sinyali içermez":tab==="edits"?"Dosya adı · içerik kaydedilmez":native?"Bu oturum · Son turlar":"Son bildirimler";
+  if(!rows.length)log.append(element("p",workers?"Bu görünümde henüz ajan kaydı yok.":tasks?"Kayıtlı görev yok.":tab==="edits"?"Dosya bildirimi yok. Ajanlar --file ile üzerinde çalıştıkları dosyayı bildirebilir.":"Henüz bildirim yok.","empty"));
   for(const row of rows){
     const line=element("div",null,"entry");
+    if(workers){
+      line.tabIndex=-1;line.dataset.key=key(row);
+      line.append(element("span",recentTime(row.last||row.at),"when"),element("b",memberName(row)),
+        element("span",status(row)),element("span",hub?origin(row)+" · "+sessionTitle(groupOf(row)):provider(row)+" · "+summary(row)));
+      log.append(line);continue;
+    }
     if(hub&&tab!=="edits"){
       line.append(element("span",recentTime(row.last),"when"),element("b",origin(row)),element("span",status(row)),
-        element("span",title(row)+" · "+summary(row)));
+        element("span",memberName(row)+" · "+summary(row)));
       log.append(line);continue;
     }
     if(row.source==="native"){
-      line.append(element("span",time(row.at),"when"),element("b",title(row)),element("span",nativeStatus[row.state]),
+      line.append(element("span",time(row.at),"when"),element("b",row.primary?"Oturum":title(row)),element("span",nativeStatus[row.state]),
         element("span",row.primary?"Ana oturum":"Alt ajan"));
       log.append(line);continue;
     }
@@ -474,23 +549,41 @@ function render(){
   room(frame);
 }
 stage.onclick=e=>{
-  const r=stage.getBoundingClientRect(),x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*floor.height/r.height;
+  const r=stage.getBoundingClientRect(),x=(e.clientX-r.left)*floor.width/r.width-floor.padding,y=(e.clientY-r.top)*floor.height/r.height;
   floor.positions.forEach(([cx,cy],i)=>{if(team[i]&&Math.abs(x-cx)<84*floor.scale&&y>cy-25*floor.scale&&y<cy+55*floor.scale)choose(team[i])});
 };
-const tabs=["events","edits","tasks"];
+const tabs=["events","workers","edits","tasks"];
 for(const id of tabs)$(id).onclick=()=>{tab=id;for(const other of tabs)$(other).setAttribute("aria-pressed",other===tab);render()};
 function motion(){
   const btn=$("motion");
-  btn.setAttribute("aria-label",paused?"Hareketi aç":"Hareketi durdur");
   btn.title=paused?"Animasyonu sürdür":"Animasyonu durdur";
-  btn.classList.toggle("paused",paused);btn.firstElementChild.textContent=paused?"Sürdür":"Durdur";
+  btn.setAttribute("aria-label",btn.title);
+  btn.replaceChildren(glyph(paused?"play":"pause"));
 }
 $("motion").onclick=()=>{paused=!paused;motion();room(frame)};motion();
 matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",e=>{paused=e.matches;motion()});
+function theme(){
+  const btn=$("sky");
+  document.documentElement.dataset.theme=day?"day":"night";
+  btn.title=day?"Gece temasına geç":"Gündüz temasına geç";
+  btn.setAttribute("aria-label",btn.title);
+  btn.removeAttribute("aria-pressed");
+  btn.replaceChildren(glyph(day?"moon":"sun"));room(frame);
+}
 $("sky").onclick=()=>{
-  day=!day;$("sky").setAttribute("aria-pressed",day);room(frame);
+  day=!day;
+  try{localStorage.setItem("agentbase-theme",day?"day":"night")}catch{}
+  theme();
 };
-$("showLog").onclick=()=>drawer(false);
+function showWorkers(agent){
+  $("workers").click();
+  drawer(false);
+  if(agent){
+    const entry=[...$("log").children].find(row=>row.dataset.key===key(agent));
+    entry?.focus({preventScroll:true});entry?.scrollIntoView({block:"nearest"});
+  }
+}
+$("showLog").onclick=()=>{$("events").click();drawer(false)};
 $("showRoles").onclick=()=>drawer(true);
 function drawer(roles){
   $("experts").hidden=!roles;$("history").hidden=roles;$("info").hidden=roles;
@@ -498,18 +591,38 @@ function drawer(roles){
   if(roles)$("roleSearch").focus();
 }
 $("drawer").onclick=e=>{if(e.target===$("drawer")&&e.clientX<$("drawer").getBoundingClientRect().left)$("drawer").close()};
+let expanded=false,restorePanel=false;
 function expand(open){
+  if(expanded===open)return;
+  if(open)restorePanel=!$("panel").inert;
+  expanded=open;
   document.body.classList.toggle("expanded",open);
-  $("expand").setAttribute("aria-pressed",open);
-  $("expand").title=open?"Küçült (Esc)":"Odayı büyüt";
-  $("expand").setAttribute("aria-label",$("expand").title);
-  panel(!open&&!mobile.matches);
+  const b=$("expand");
+  b.setAttribute("aria-pressed",open);
+  b.title=open?"Tam ekrandan çık (Esc)":"Tam ekran";
+  b.setAttribute("aria-label",b.title);
+  b.replaceChildren(glyph(open?"shrink":"expand"));
+  panel(!open&&restorePanel&&!mobile.matches);
 }
-$("expand").onclick=()=>expand(!document.body.classList.contains("expanded"));
+async function toggleFullscreen(){
+  if(expanded){
+    if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
+    expand(false);
+    return;
+  }
+  // Embedded browsers may disallow native fullscreen. Keep the same desk controls in focus mode.
+  expand(true);
+  if(document.fullscreenEnabled){
+    try{await document.documentElement.requestFullscreen({navigationUI:"hide"})}
+    catch{ /* The in-window view already fills the available area. */ }
+  }
+}
+$("expand").onclick=toggleFullscreen;
+document.addEventListener("fullscreenchange",()=>expand(!!document.fullscreenElement));
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape"||$("drawer").open)return;
   if(mobile.matches&&!$("panel").inert)panel(false);
-  else if(document.body.classList.contains("expanded"))expand(false);
+  else if(expanded&&!document.fullscreenElement)expand(false);
 });
 let heartTimer;
 $("cat").onclick=()=>{
@@ -539,4 +652,5 @@ async function poll(){
     }
   }finally{setTimeout(poll,2000)}
 }
-room(0);poll();
+try{day=localStorage.getItem("agentbase-theme")==="day"}catch{}
+theme();poll();

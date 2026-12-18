@@ -13,10 +13,15 @@ agentbase office --all-projects --session-names
 
 Open [Office](http://127.0.0.1:8765/) once. The sidebar groups sessions by
 project and provider. Search by project, session or agent. Select a session
-to inspect its primary worker and children, including finished workers.
-**Tümü** clears the filter. On small screens use the top-left panel button.
-Desk arrows and the worker strip reach larger teams. **Hareketler** opens
-the activity drawer and **Uzmanlar** opens the searchable role catalog.
+to see its title in the header. An active conversation may have zero workers.
+Only active children and explicit worker signals occupy desks. Finished workers
+appear under the selected conversation and in **Hareketler → Ajanlar**.
+The back arrow clears the filter. On small screens use the top-left panel
+button. Use the desk arrows to reach larger teams.
+
+The top-right controls switch between day and night, pause animation or
+expand the room. The browser remembers the theme. If native fullscreen is
+unavailable the office fills the window. Press Esc or the same control to exit.
 
 Office checks up to 200 recent candidates per provider in the last 24 hours.
 An open Codex turn or recent Claude Code event with no observed end counts as
@@ -32,7 +37,7 @@ suspicious names fall back to time labels. Screening cannot identify every secre
 Messages never supply titles. Raw identifiers and full paths are excluded.
 
 Use `--current-codex` alone to monitor one conversation. Combining it with
-`--all-projects` adds the launch conversation's waiting primary, explicitly linked
+`--all-projects` adds the launch conversation's status, explicitly linked
 task labels and file names. The independent user launcher omits that flag.
 
 ## Open the room
@@ -49,7 +54,7 @@ Use `--port 0` to have the operating system choose an available port.
 Keep the terminal open.
 
 Select a desk or worker for details. **Uzmanlar** previews roles and skills.
-**Hareketi durdur** pauses animation only. Updates arrive about every two seconds.
+**Animasyonu durdur** pauses animation only. Updates arrive about every two seconds.
 
 A new start returns a worker to a desk.
 
@@ -102,7 +107,7 @@ agentbase office signal --provider codex --id ui-1 --role "Frontend" --state don
 ```
 
 Send each command when the corresponding state applies. For Claude Code use
-`--provider claude`. You can report the primary session under its own ID.
+`--provider claude`. Each manual signal represents a worker.
 The latest signal wins per provider, source, optional thread and ID. Give each worker a
 distinct ID of up to 64 letters, digits, dots, underscores or hyphens.
 Roles allow 64 characters and task labels allow 160. Optionally add

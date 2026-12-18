@@ -10,8 +10,8 @@ AgentBase is not an inference framework. It uses the agent runtimes you already 
 
 Run `agentbase office --all-projects --session-names` once and open the
 [live office](http://127.0.0.1:8765/). Follow **project → provider → session → worker**
-in the sidebar. The overview shows active desks. Selecting a session also shows
-its finished workers. The room separates recent records from live activity.
+in the sidebar. Session titles stay in the header. Only active workers sit at
+desks. Select a session to see finished workers in the sidebar and history.
 Desk count is independent of runtime concurrency. Omit `--session-names` to
 keep display names private. The loopback server has no login.
 See the [office guide](docs/office.md) for single-project, thread and hook options.
@@ -28,6 +28,10 @@ The package ships 21 native skills and 19 specialist roles. The optional
 | [Nutlope · Hallmark](https://github.com/Nutlope/hallmark) | Original design skill and resources alongside AgentBase's own [product design review](docs/design.tr.md). |
 | [Multica · Andrej Karpathy Skills](https://github.com/multica-ai/andrej-karpathy-skills) | Original karpathy-guidelines skill. The core workflow also checks scope, assumptions and evidence. |
 | [Cloudflare · Security Audit Skill](https://github.com/cloudflare/security-audit-skill) | Method reference. AgentBase implements its own [defensive controls](docs/security-controls.md) with separate review, isolated regression tests and independent verification. |
+| [Trail of Bits · Skills](https://github.com/trailofbits/skills), [OpenSSF Scorecard](https://github.com/ossf/scorecard), [OWASP ASVS](https://github.com/OWASP/ASVS) | References for change review, dependency pinning and control requirements. No additional tools are installed. |
+
+Check a [full user installation](docs/user-setup.md) offline with
+`agentbase security skills --with-upstream`. Omit the flag for just the core skills and roles.
 
 ## Install
 
@@ -71,6 +75,7 @@ agentbase roles | skills            list canonical roles / skills
 agentbase orchestrate frontend --goal "Page works on mobile" --read spec.md --write src/ui
 agentbase office                    serve the optional read-only workspace
 agentbase security check --file report.json --revision REV --require ID
+agentbase security skills [--provider codex|claude|both] [--with-upstream]
 agentbase uninstall [--dry-run] [--purge]   remove managed files/blocks; --purge also deletes .agentbase state
 agentbase configure --mode sequential|safe-parallel
 agentbase context ...              bounded file retrieval with size estimates

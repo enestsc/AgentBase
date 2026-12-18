@@ -4,7 +4,7 @@ import json
 import tempfile
 import threading
 import unittest
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPMessage
 from pathlib import Path
 from unittest.mock import patch
 
@@ -215,6 +215,9 @@ class OfficeServerTests(OfficeProject):
                 self.assertEqual(int(headers["Content-Length"]), len(data))
                 self.assertEqual(headers["Cache-Control"], "no-store")
                 self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+                self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
+                self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+                self.assertIn("fullscreen=(self)", headers["Permissions-Policy"])
                 self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
         for path in ("/office.html", "/.agentbase/office.json", "/state?path=test", "/unknown"):
             with self.subTest(path=path):
@@ -227,6 +230,18 @@ class OfficeServerTests(OfficeProject):
                 self.assertEqual(self.get("/state", **headers)[0], 403)
         allowed = {"Origin": f"http://127.0.0.1:{self.http.server_port}", "Sec-Fetch-Site": "same-origin"}
         self.assertEqual(self.get("/state", **allowed)[0], 200)
+
+    def test_ambiguous_request_metadata_is_rejected_before_reading_state(self):
+        # Test the exact received headers independently of host rewrites by the transport.
+        for header in ("Host", "Origin", "Sec-Fetch-Site"):
+            with self.subTest(duplicate=header):
+                fields = HTTPMessage()
+                fields["Host"] = "127.0.0.1:8765"
+                fields["Origin"] = "http://127.0.0.1:8765"
+                fields["Sec-Fetch-Site"] = "same-origin"
+                self.assertTrue(office._local_request(fields, 8765))
+                fields[header.lower()] = "duplicate"
+                self.assertFalse(office._local_request(fields, 8765))
 
     def test_live_state_separates_claims_from_reported_agents_and_omits_private_task_data(self):
         self.log.parent.mkdir()

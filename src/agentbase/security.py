@@ -17,6 +17,9 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 def register_parser(commands) -> None:
     security = commands.add_parser("security", help="Check recorded defensive evidence offline")
     actions = security.add_subparsers(dest="security_command", required=True)
+    skills = actions.add_parser("skills", help="Verify user-wide skills and agents against the packaged SHA-256 lock")
+    skills.add_argument("--provider", choices=("codex", "claude", "both"), default="both")
+    skills.add_argument("--with-upstream", action="store_true", help="Also require the 23 pinned optional skills")
     check = actions.add_parser("check", help="Validate a control report without executing any checks")
     check.add_argument("--file", type=Path, required=True)
     check.add_argument("--revision", help="Require an exact revision ID from a trusted source")
@@ -115,6 +118,9 @@ def check_report(report: dict, *, revision: str | None = None, required: list[st
 
 
 def run(args: argparse.Namespace) -> dict:
+    if getattr(args, "security_command", None) == "skills":
+        from .integrity import verify
+        return verify(Path.home(), args.provider, args.with_upstream)
     return check_report(_read_report(args.file), revision=args.revision, required=args.require)
 
 
