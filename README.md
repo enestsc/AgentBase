@@ -6,6 +6,29 @@ dependency-free Python CLI for deterministic coordination. Turkish: [README.tr.m
 
 AgentBase is not an inference framework. It uses the agent runtimes you already have.
 
+## Live office
+
+Run `agentbase office --all-projects --session-names` once and open the
+[live office](http://127.0.0.1:8765/). Follow **project → provider → session → worker**
+in the sidebar. The overview shows active desks. Selecting a session also shows
+its finished workers. The room separates recent records from live activity.
+Desk count is independent of runtime concurrency. Omit `--session-names` to
+keep display names private. The loopback server has no login.
+See the [office guide](docs/office.md) for single-project, thread and hook options.
+
+## Credits and upstream projects
+
+The package ships 21 native skills and 19 specialist roles. The optional
+[user setup](docs/user-setup.md) adds 23 upstream skills without installing hooks.
+
+| Original project | Integration |
+|---|---|
+| [Jesse Vincent and contributors · Superpowers](https://github.com/obra/superpowers) | All 15 upstream skills are optional. Three built-in [adaptations](docs/superpowers.tr.md) cover debugging, testing and verification. |
+| [Emil Kowalski · Skills](https://github.com/emilkowalski/skills) | Six selected design, motion and performance skills. |
+| [Nutlope · Hallmark](https://github.com/Nutlope/hallmark) | Original design skill and resources alongside AgentBase's own [product design review](docs/design.tr.md). |
+| [Multica · Andrej Karpathy Skills](https://github.com/multica-ai/andrej-karpathy-skills) | Original karpathy-guidelines skill. The core workflow also checks scope, assumptions and evidence. |
+| [Cloudflare · Security Audit Skill](https://github.com/cloudflare/security-audit-skill) | Method reference. AgentBase implements its own [defensive controls](docs/security-controls.md) with separate review, isolated regression tests and independent verification. |
+
 ## Install
 
 Requires Python 3.11+. No runtime dependencies.
@@ -20,6 +43,13 @@ agentbase doctor
 `init --dry-run` previews every change. Existing `AGENTS.md` / `CLAUDE.md` content is
 preserved byte for byte; AgentBase only owns a marked block. After upgrading the CLI run
 `agentbase update`. Updates refuse to overwrite locally edited managed files.
+
+To let the host choose models and effort, use `agentbase init --model-policy host`.
+On an existing project preview `agentbase update --model-policy host --dry-run`,
+then repeat without `--dry-run`. Switch back with `--model-policy role` (the default).
+The setting persists across updates. Inspect it with `agentbase doctor`.
+
+For a complete first milestone, see the [Codex and Claude Code walkthrough](docs/workflow.md).
 
 ## What gets installed
 
@@ -38,11 +68,19 @@ first and report an actionable error otherwise. `tasks validate --file` works in
 
 ```text
 agentbase roles | skills            list canonical roles / skills
+agentbase orchestrate frontend --goal "Page works on mobile" --read spec.md --write src/ui
+agentbase office                    serve the optional read-only workspace
+agentbase security check --file report.json --revision REV --require ID
 agentbase uninstall [--dry-run] [--purge]   remove managed files/blocks; --purge also deletes .agentbase state
 agentbase configure --mode sequential|safe-parallel
 agentbase context ...              bounded file retrieval with size estimates
 agentbase explain [--write]        evidence-based structural map (no model calls)
 agentbase tasks ...                validate / schedule / transition a task DAG
+agentbase tasks ready --explain    show suggested work and what holds other tasks up
+agentbase tasks brief ID           preview a scoped worker brief without claiming work
+agentbase tasks start ID           claim one task and return its brief
+agentbase tasks show --id ID       inspect one task including its recorded handoff
+agentbase tasks archive --dry-run  preview archiving a fully completed plan
 agentbase tasks validate-handoff --file handoff.json   validate worker result fields and write scope
 agentbase memory ...               evidence-backed notes, sync, handoff
 agentbase memory list              show tracked note IDs and edit conflicts
@@ -58,9 +96,8 @@ agentbase init --provider both --dry-run   # preview, writes nothing
 agentbase init --provider both
 agentbase doctor                           # offline diagnostics
 agentbase tasks import --file examples/tasks.example.json
-agentbase tasks ready                      # which tasks may start now (launches nothing)
-agentbase tasks transition api-design ready
-agentbase tasks transition api-design running
+agentbase tasks ready --explain            # recommends work, launches nothing
+agentbase tasks start api-design           # claim and pass the brief to the architect
 agentbase tasks validate-handoff --file handoff.json  # prepare with actual observations; see examples/handoff.example.json
 agentbase tasks transition api-design review --handoff-file handoff.json
 agentbase tasks transition api-design completed --evidence "docs/health-contract.md accepted"
@@ -72,8 +109,8 @@ agentbase uninstall --dry-run              # preview a clean removal
 Prepare `handoff.json` from the [handoff example](examples/handoff.example.json) using
 real observations before review/completion. [Required fields and compatibility](docs/handoffs.md):
 validation checks the task ID, fields, write scope and budget; it does not execute checks.
-Review requires a handoff; completion requires a passed observation, no unresolved
-failures and verification evidence. Rework/retry invalidates the previous handoff.
+Review requires a handoff. Completion requires a passed observation, no unresolved
+failures and fresh `--evidence` on that transition. Rework/retry invalidates the previous handoff.
 Memory maintenance archives explicitly selected intact notes and their evidence before
 removing/replacing active entries. Omit `--dry-run` after reviewing the preview.
 Manual notes and legacy notes without IDs are preserved; archives are outside the active
@@ -88,10 +125,15 @@ See [verified fields, sources and runtime limits](docs/provider-models.md).
 The [prompt audit and proposed diff](docs/prompt-audit.md) document ownership,
 read-only checks and skill-trigger corrections; model-session behavior remains untested.
 
-Sixteen roles in four tiers (planning, implementation, quality, knowledge) are defined once in
-`src/agentbase/assets/roles.json` and rendered per provider. Skills: explain-project,
-architecture-map, plan-tasks, verify-change, sync-memory, session-handoff, local-assist,
-prepare-release, changelog and pr-summary (10 total). Delivery skills prepare reviewable
+The primary session orchestrates 19 specialist roles and 21 on-demand skills.
+Run `agentbase orchestrate frontend|security|fix` with an observable goal and
+explicit read and write paths. Preview the JSON before adding `--apply`.
+The frontend track pairs implementation with independent visual review.
+The security track separates control review, synthetic regression tests and
+independent verification. Assign only isolated test paths for its write scope.
+See the [security acceptance guide](docs/security-controls.md).
+Three [Superpowers adaptations](docs/superpowers.tr.md) cover test-first work,
+root-cause analysis and final evidence. Delivery skills prepare reviewable
 artifacts; remote publication requires authorization. Existing projects gain new skills via
 `agentbase update --dry-run`, then `agentbase update` after review.
 
@@ -106,12 +148,14 @@ artifacts; remote publication requires authorization. Existing projects gain new
    not control these and does not claim to.
 
 Default execution is sequential with concurrency 1. `safe-parallel` is opt-in and allows only
-compatible readers; writers are serialized.
+compatible readers. Writers are serialized. The scheduler prefers the longest downstream
+chain by task count, breaking ties by ID. This heuristic makes no duration estimates.
 
 ## Privacy and safety
 
-No network calls unless you run `agentbase local` with Ollama explicitly enabled (loopback
-only). No automatic commits or pushes. Token figures are labelled estimates.
+The optional office server and opt-in Ollama integration use loopback only.
+Keep sensitive data out of task descriptions and office labels. Other local users
+can access the listening port. No automatic commits or pushes. Token figures are estimates.
 
 ## Development
 

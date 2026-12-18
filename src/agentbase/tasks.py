@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 from copy import deepcopy
+from graphlib import CycleError, TopologicalSorter
 from itertools import combinations
 from pathlib import Path
 
 from .catalog import roles
 from .config import DEFAULT, limits, load_config
-from .fs import AgentBaseError, batch_write, confined, json_text, project_lock, read_json, relative
+from .fs import MAX_JSON_BYTES, AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json, relative
+from .security import acceptance
 
 PLAN = ".agentbase/tasks.json"
 ACTIVE = {"running", "review"}
@@ -48,12 +50,12 @@ def conflicts(a: dict, b: dict) -> list[str]:
 
 
 def is_writer(task: dict) -> bool:
-    return any(access == "write" for _, _, access in claims(task))
+    return any(item["access"] == "write" for group in ("scope", "resources") for item in task[group])
 
 
 def compatible(a: dict, b: dict) -> bool:
-    # Deliberately conservative: v1 does not verify isolated worktrees or runtimes.
-    return not conflicts(a, b) and not is_writer(a) and not is_writer(b)
+    # All writers serialize. Two readers cannot conflict, so avoid a quadratic path comparison.
+    return not is_writer(a) and not is_writer(b)
 
 
 def validate_handoff(value: dict, task: dict, config: dict | None = None, *, completed: bool = False) -> dict:
@@ -89,8 +91,23 @@ def validate_handoff(value: dict, task: dict, config: dict | None = None, *, com
     return deepcopy(value)
 
 
-def validate_plan(value: dict, config: dict | None = None) -> dict:
-    if set(value) != {"schema_version", "tasks"} or value.get("schema_version") != 1 or not isinstance(value["tasks"], list):
+def chain_lengths(by_id: dict) -> dict[str, int]:
+    """Longest downstream chain including each task, counting tasks, not time."""
+    graph = {key: task["dependencies"] for key, task in by_id.items()}
+    try:
+        order = list(TopologicalSorter(graph).static_order())
+    except CycleError as exc:
+        raise AgentBaseError("Circular task dependencies detected.") from exc
+    lengths = dict.fromkeys(by_id, 1)
+    for key in reversed(order):
+        for dependency in graph[key]:
+            lengths[dependency] = max(lengths[dependency], lengths[key] + 1)
+    return lengths
+
+
+def _validate_graph(value: dict, config: dict | None) -> dict[str, int]:
+    if (not isinstance(value, dict) or set(value) != {"schema_version", "tasks"} or type(value["schema_version"]) is not int
+            or value["schema_version"] != 1 or not isinstance(value["tasks"], list)):
         raise AgentBaseError("Task plan requires schema_version 1 and tasks array.")
     tasks = value["tasks"]
     if len(tasks) > 1000:
@@ -144,27 +161,21 @@ def validate_plan(value: dict, config: dict | None = None) -> dict:
     for task in tasks:
         if any(dep not in by_id for dep in task["dependencies"]):
             raise AgentBaseError(f"{task['id']}: dependency does not exist.")
-    # Kahn traversal avoids recursion limits on large valid plans.
-    remaining = {task["id"]: set(task["dependencies"]) for task in tasks}
-    while remaining:
-        ready = sorted(key for key, deps in remaining.items() if not deps)
-        if not ready:
-            raise AgentBaseError("Circular task dependencies detected.")
-        for key in ready:
-            del remaining[key]
-        for deps in remaining.values():
-            deps.difference_update(ready)
+    lengths = chain_lengths(by_id)
     for task in tasks:
         if task["status"] in {"ready", "running", "review", "completed"} and not dependencies_done(task, by_id):
             raise AgentBaseError(f"{task['id']}: dependencies are not completed.")
     active = [task for task in tasks if task["status"] in ACTIVE]
+    if config and len(active) > config["execution"]["max_concurrency"]:
+        raise AgentBaseError("Active tasks exceed configured concurrency.")
     for a, b in combinations(active, 2):
         if not compatible(a, b):
             raise AgentBaseError(f"Incompatible active claims: {a['id']} and {b['id']} ({conflicts(a, b) or 'writers are serialized'}).")
-    if config:
-        count = config["execution"]["max_concurrency"]
-        if len(active) > count:
-            raise AgentBaseError("Active tasks exceed configured concurrency.")
+    return lengths
+
+
+def validate_plan(value: dict, config: dict | None = None) -> dict:
+    _validate_graph(value, config)
     return deepcopy(value)
 
 
@@ -172,35 +183,92 @@ def dependencies_done(task: dict, by_id: dict) -> bool:
     return all(by_id[dep]["status"] == "completed" for dep in task["dependencies"])
 
 
-def load_plan(root: Path) -> dict:
-    return validate_plan(read_json(confined(root, PLAN)), load_config(root))
+def load_plan(root: Path, config: dict | None = None) -> dict:
+    plan = read_json(confined(root, PLAN))
+    _validate_graph(plan, config or load_config(root))
+    return plan
+
+
+def schedule_report(plan: dict, config: dict, *, explain: bool = False) -> dict:
+    lengths = _validate_graph(plan, config)
+    tasks = plan["tasks"]
+    by_id = {task["id"]: task for task in tasks}
+    selected = sorted(task["id"] for task in tasks if task["status"] in ACTIVE)
+    capacity = config["execution"]["max_concurrency"]
+    ready, decisions = [], []
+    for key in sorted(by_id, key=lambda k: (-lengths[k], k)):
+        task = by_id[key]
+        status = task["status"]
+        if status == "completed":
+            continue
+        row = {"id": key, "status": status, "chain_length": lengths[key]}
+        if status in ACTIVE:
+            row.update(reason="holding_claim")
+        elif status in ("blocked", "failed"):
+            row.update(reason="needs_retry", detail=task["blocking_reason"])
+        elif waiting := [dep for dep in task["dependencies"] if by_id[dep]["status"] != "completed"]:
+            row.update(reason="dependencies", waiting_for=waiting)
+        elif len(selected) >= capacity:
+            row.update(reason="capacity", waiting_for=selected.copy())
+        elif busy := [other for other in selected if not compatible(task, by_id[other])]:
+            row.update(reason="writer_exclusion", waiting_for=busy)
+        else:
+            ready.append(key)
+            selected.append(key)
+            row.update(reason="selected")
+        if explain:
+            decisions.append(row)
+        elif len(selected) >= capacity:
+            break
+    result = {"ready": ready, "launches_workers": False}
+    if explain:
+        result.update(max_concurrency=capacity, decisions=decisions)
+    return result
 
 
 def schedule(plan: dict, config: dict) -> list[str]:
-    plan = validate_plan(plan, config)
-    tasks = plan["tasks"]
-    by_id = {task["id"]: task for task in tasks}
-    selected = [task for task in tasks if task["status"] in ACTIVE]
-    result = []
-    for task in sorted(tasks, key=lambda t: t["id"]):
-        if len(selected) >= config["execution"]["max_concurrency"]:
-            break
-        if task["status"] not in ("pending", "ready") or not dependencies_done(task, by_id):
-            continue
-        if all(compatible(task, active) for active in selected):
-            selected.append(task)
-            result.append(task["id"])
-    return result
+    return schedule_report(plan, config)["ready"]
+
+
+def save_plan(root: Path, plan: dict) -> None:
+    # Pretty printing and new evidence can make an otherwise readable plan impossible to reopen.
+    body = json_text(plan)
+    if len(body.encode("utf-8")) > MAX_JSON_BYTES:
+        raise AgentBaseError("Task plan would exceed 4 MB. Use shorter artifact references or smaller milestones.")
+    batch_write(root, {PLAN: body})
+
+
+def archive(root: Path, *, dry_run: bool = False) -> dict:
+    with project_lock(root):
+        plan = load_plan(root)
+        if not plan["tasks"] or any(task["status"] != "completed" for task in plan["tasks"]):
+            raise AgentBaseError("Only a nonempty, fully completed plan can be archived.")
+        # Preserve the original bytes. Write the archive before clearing the active plan.
+        body = confined(root, PLAN).read_bytes()
+        name = f".agentbase/archive/tasks-{digest(body)}.json"
+        path = confined(root, name)
+        changes = {}
+        if path.exists():
+            if not path.is_file() or path.stat().st_size != len(body) or path.read_bytes() != body:
+                raise AgentBaseError("Archive collision. Preserving both the archive and the current plan.")
+        else:
+            changes[name] = body.decode("utf-8")
+        changes[PLAN] = json_text({"schema_version": 1, "tasks": []})
+        if not dry_run:
+            batch_write(root, changes)
+        return {"dry_run": dry_run, "archive": name, "completed": len(plan["tasks"])}
 
 
 def import_plan(root: Path, plan: dict) -> dict:
     with project_lock(root):
         if load_plan(root)["tasks"]:
-            raise AgentBaseError("Existing nonempty task plan is preserved. Archive it explicitly before importing another milestone.")
+            raise AgentBaseError("Existing nonempty task plan is preserved. After completion use tasks archive --dry-run.")
         checked = validate_plan(plan, load_config(root))
         if any(task["status"] != "pending" for task in checked["tasks"]):
             raise AgentBaseError("Import only pending tasks; record transitions through the CLI.")
-        batch_write(root, {PLAN: json_text(checked)})
+        if any(task["verification"] or task["blocking_reason"] for task in checked["tasks"]):
+            raise AgentBaseError("Imported tasks must start with empty verification and blocking_reason.")
+        save_plan(root, checked)
     return checked
 
 
@@ -211,15 +279,16 @@ def sync(root: Path) -> dict:
         for task in plan["tasks"]:
             if task["status"] == "pending" and dependencies_done(task, by_id):
                 task["status"] = "ready"
-        batch_write(root, {PLAN: json_text(plan)})
+        save_plan(root, plan)
     return plan
 
 
 def transition(root: Path, task_id: str, status: str, *, evidence: list[str] | None = None,
-               reason: str = "", handoff: dict | None = None) -> dict:
+               reason: str = "", handoff: dict | None = None, security_file: Path | None = None,
+               revision: str | None = None, required: list[str] | None = None) -> dict:
     with project_lock(root):
         config = load_config(root)
-        plan = load_plan(root)
+        plan = load_plan(root, config)
         by_id = {task["id"]: task for task in plan["tasks"]}
         if task_id not in by_id:
             raise AgentBaseError(f"Unknown task: {task_id}")
@@ -237,16 +306,22 @@ def transition(root: Path, task_id: str, status: str, *, evidence: list[str] | N
         else:
             # Yeniden çalışma eski devirle tamamlanamasın; yeni gözlem kaydedilmelidir.
             task.pop("handoff", None)
-        if status == "running" and task["status"] == "review":
+        if status == "running":
             task["verification"] = []
+        if status == "completed" and not evidence:
+            raise AgentBaseError("Completion requires fresh verification evidence via --evidence.")
+        if status == "completed" and task["role"] == "security-verifier":
+            evidence = [*evidence, acceptance(security_file, revision, required)]
+        elif any(item is not None for item in (security_file, revision, required)):
+            raise AgentBaseError("Security report arguments apply only when completing a security-verifier task.")
         if evidence:
-            if sum(map(len, evidence)) > limits(config)["max_handoff_chars"]:
+            if sum(map(len, task["verification"] + evidence)) > limits(config)["max_handoff_chars"]:
                 raise AgentBaseError("Evidence exceeds the handoff budget; reference an artifact instead.")
             task["verification"].extend(evidence)
         task["status"] = status
         task["blocking_reason"] = reason if status in ("blocked", "failed") else ""
         if status == "pending":
             task["verification"] = []  # A retry needs fresh evidence.
-        validate_plan(plan, config)
-        batch_write(root, {PLAN: json_text(plan)})
+        _validate_graph(plan, config)
+        save_plan(root, plan)
     return task

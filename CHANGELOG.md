@@ -5,14 +5,32 @@
 ## [Unreleased]
 
 ### Docs
+- Codex ve Claude Code için [Türkçe](docs/workflow.tr.md) ve [İngilizce](docs/workflow.md) örnek iş akışı.
 - 16 rol ve 7 skill için önce rapor/önerilen diff, ardından sahiplik, tetikleyici ve kanıt dili düzeltmeleri.
 - `ROADMAP.md`: tamamlanan aşamalar ve kalan işlerin güncel durumu.
 
 ### Fixed
+- Claude çalışma alt klasörleri ve Codex alt ajanları için proje gruplaması düzeltildi.
+- İçe aktarılan görevlerde hazır kanıt reddedilir. Tamamlanma geçişi yeni `--evidence` ister.
+- Görev planı, 4 MB okuma sınırını aşacaksa kaydedilmez. CLI çıktısı Windows borularında UTF-8 kullanır.
 - Başlatılmamış projede explain/context/memory/tasks artık önce `agentbase init` ister; yan etki oluşturmaz.
 - `local`: `http://127.0.0.1:0` artık sessizce 11434'e düşmüyor, reddediliyor; HTTP hata yanıtı kapatılıyor (ResourceWarning).
 
 ### Added
+- Tek ekranda proje, sağlayıcı, adlandırılmış oturum ve ajan gezgini. Başlıklar `--session-names` ile açılır.
+- 21 yerleşik beceri ve kullanıcı kurulumu için sürümü sabitlenmiş 23 isteğe bağlı beceri.
+- `office --all-projects --current-codex` tüm projeleri ve bu konuşmanın ajanlarını tek ekranda gösterir. Canlı masalar ekran genişliğine göre dizilir. Uzman kataloğu ayrı bir bölümde yer alır.
+- Ofiste klavyeyle aranabilen oturum ve uzman menüsü, büyütme, gündüz görünümü ve arayüz mantığı için çevrimdışı Node testleri.
+- `office --all-projects` aynı kullanıcı hesabının son 24 saatlik Codex ve Claude Code kayıtlarını proje ve oturuma göre gösterir.
+- Ofiste okunaklı masa adları, ekran boyutuna uyarlanan masalar, 19 rolün önizlemesi ve isteğe bağlı dosya bildirimleri.
+- `office` ile yerel piksel ofis, sağlayıcı filtresi, görev görünümü ve isteğe bağlı Codex/Claude alt ajan bildirimleri.
+- `office --current-codex` açık turları, bekleyen ana oturumu ve masadan ayrılan alt ajanları ayırır. Normal ofiste kanca bildirimleri oturuma göre süzülebilir.
+- `orchestrate` ile arayüz, güvenlik ve hata düzeltme planları. 3 yeni uzman ve 9 yeni beceri.
+- `security check` ve güvenlik doğrulayıcısının tamamlanmasında revizyon ve kontrol kimliği doğrulaması.
+- `tasks brief`, `tasks start`, `tasks show --id` ve `tasks archive` ile sınırlı bağlam, görev üstlenme, tekil inceleme ve tamamlanan planı saklama.
+- `tasks ready --explain` ile bekleme nedenleri. Öneriler en uzun bağımlılık zincirinden başlar. Oturum devri açık işleri öne alır.
+- `init/update --model-policy host` ile model ve efor alanlarını sağlayıcıya bırakma. Varsayılan `role` davranışı korunur.
+- CI içinde kurulu wheel paketiyle çevrimdışı Codex, Claude ve ortak kurulum kontrolleri.
 - `tasks validate-handoff --file` ve `transition --handoff-file`: zorunlu devir alanları, görev kimliği/kapsam/bütçe kontrolü; review/tamamlanma kapısı ve yeniden çalışmada eski devrin iptali. Tarihî devirsiz tamamlanmalar uyarıyla okunur.
 - Release hazırlığı, changelog ve PR özeti için üç skill (toplam 10); mevcut kurulumdan güvenli yükseltme testi.
 - `memory list/prune/supersede`: açık kimlik seçimi, gerekçe, dry-run, geri alınabilir arşiv ve tutarlı v2 kanıt indeksi; kullanıcı/kimliksiz eski notlar korunur.

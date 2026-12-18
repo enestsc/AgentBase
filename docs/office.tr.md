@@ -1,0 +1,189 @@
+# AgentBase çalışma odası
+
+[English](office.md)
+
+Çalışma odası Codex ve Claude Code etkinliğini gösterir. İsteğe bağlıdır.
+Ajan başlatmaz, durdurmaz veya görevlendirmez.
+
+## Tüm projeleri izle
+
+```sh
+agentbase office --all-projects --session-names
+```
+
+[Ofis](http://127.0.0.1:8765/) tek sekmede çalışır. Sol panelde proje, Codex veya
+Claude ve oturum seç. Şef ve alt ajanlar konuşmanın altında görünür. Arama
+Türkçe karakterleri ve ajan adlarını destekler. Tümü düğmesi filtreyi temizler.
+Genel odada etkin ajanlar yer alır. Bir konuşmayı seçince işi biten çalışanlar da
+görünür. Dar ekranda paneli açmak için sol üstteki simgeye dokun. Fazla masalar
+için okları veya ajan şeridini kullan. Hareketler ve Uzmanlar ayrı çekmecede açılır.
+
+Pano son 24 saatte sağlayıcı başına en fazla 200 aday okur. Codex’te açık tur,
+Claude Code’da bitişi gözlenmemiş son etkinlik sayılır. Beş dakika sinyal gelmezse
+kayıt etkin sayılmaz. Açık tur bir onay bekliyor olabilir. Bir sağlayıcı okunamazsa
+diğeri çalışmaya devam eder. Sağlayıcıların özel dosya biçimleri değişebilir.
+
+Codex için yerel durum dizini ve oturum dosyalarının son 8 MiB bölümü,
+Claude için ana ve alt oturum günlüklerinin son 512 KiB bölümü kullanılır.
+Kök oturumun çalışma dizini esas alınır. Bilinen `.workspace` ve
+`.claude/worktrees` alt klasörleri proje kökünde birleştirilir.
+`--session-names` kayıtlı görünen adları yerel porttan sunar. Eksik veya
+şüpheli adlar için saat gösterilir. Gizlilik filtresi her sırrı tanıyamaz.
+Mesajlar başlık olarak kullanılmaz. Ham kimlikler ve tam dizinler gönderilmez.
+
+Tek konuşma için `--current-codex` kullanılabilir. Bunu `--all-projects` ile
+birleştirmek başlatan konuşmanın bekleyen ana ajanını, açıkça bağlanmış görev
+etiketlerini ve dosya adlarını da gösterir. Genel başlatıcı bu seçeneği kullanmaz.
+
+## Odayı aç
+
+AgentBase kurulu bir terminalde projenin köküne geç ve sunucuyu başlat.
+
+```sh
+agentbase office
+```
+
+Terminalde yazan adresi tarayıcıda aç. Varsayılan adres
+[http://127.0.0.1:8765/](http://127.0.0.1:8765/). Başka bir klasörden çalışırken
+`agentbase --project "PROJE_YOLU" office --port 8766` kullan. `--port 0`
+işletim sisteminden boş bir port ister. Terminali açık bırak.
+
+Ayrıntılar için masaya veya ekip listesindeki ajana tıkla.
+**Hareketi durdur** yalnızca animasyonu duraklatır.
+Pano yaklaşık iki saniyede bir güncellenir.
+
+Yeni başlangıç bildirimi gelen ajan masaya döner.
+
+## Geçerli Codex oturumunu izle
+
+İsteğe bağlı bu komutu **ana Codex oturumundan** çalıştır. `CODEX_THREAD_ID`
+tanımlı olmalı ve proje kökü oturumun çalışma diziniyle eşleşmeli.
+
+```sh
+agentbase office --current-codex
+```
+
+Bu modda **Bu oturum · Codex** kapsamı sabittir. Sunucu yalnızca komutu
+çalıştıran oturumun ve aynı projedeki alt oturumlarının tur bilgilerini,
+bu oturumlara bağlanmış bildirimleri ve dosya etiketlerini iletir. En fazla
+200 kayıt gösterilir. Proje bildirimleri, kanca grupları veya görev planı
+için sunucuyu `agentbase office` ile yeniden başlat veya bu komutu başka
+bir portta ayrıca çalıştır.
+
+Tur başladığında ajan çalışıyor görünür. Araç veya onay bekliyor olabilir. Tur bitince
+ana oturum yeni mesaj bekler, alt ajan masadan ayrılır. İptal edilen turlar
+ve arşivlenen oturumlar durmuş görünür. Yeniden çağrılan alt ajan yeni tur
+başlangıcı algılanınca geri döner. Başka bir ana oturumu izlemek için
+panoyu o oturumdan yeniden başlat.
+
+Göreve kısa bir etiket vermek için komutu **çalışanın kendi Codex turunda** gönder.
+
+```sh
+agentbase office signal --provider codex --this-thread --id ui-1 --role "Ön yüz" --state working --task "Klavye kontrolü" --file src/menu.tsx
+```
+
+`--this-thread` bildirimi komutu çalıştıran oturuma bağlar. Açık tur sırasında
+gönderilen `working` etiketi gözlenen durumu değiştirmeden görevi açıklar.
+Yeniden çağrıldığında etiketi tekrar gönder. Bu görünümde dosya adları elle bildirilir.
+
+Bu seçenek Codex'in değişebilen iç biçimlerine bağlıdır. Office, `CODEX_HOME`
+(varsayılan `~/.codex`) altındaki `state_5.sqlite` dosyasını salt okunur açar.
+Olay işaretlerini yerelde ararken her eşleşen oturum dosyasının sonundan
+en fazla 8 MiB okur. Oturum metni panoya veya Office kaydına aktarılmaz. İşaret bulunamazsa,
+biçim değişirse veya verilere erişilemezse durum belirsiz kalabilir.
+Claude Code için otomatik izleme yalnızca kancalarla çalışır.
+
+## İlk bildirimi gönder
+
+Yeni bir terminalde aynı proje kökünden çalıştır. Elle bildirim için
+`agentbase init` gerekmez. İlk kayıt `.agentbase/office.json` dosyasını oluşturur.
+
+```sh
+agentbase office signal --provider codex --id ui-1 --role "Ön yüz" --state working --task "Mobil menüde klavye kontrolü"
+agentbase office signal --provider codex --id ui-1 --role "Ön yüz" --state done --task "Klavye kontrolü tamamlandı"
+```
+
+Komutları ilgili aşamada gönder. Claude Code için `--provider claude` kullan.
+Ana ajanı da ayrı bir kimlikle bildirebilirsin. Aynı sağlayıcı, kaynak, varsa
+oturum ve kimlik için son bildirim geçerlidir. Farklı çalışanlara ayrı kimlikler ver.
+Kimlikte en fazla 64 harf, rakam, nokta, alt çizgi veya kısa çizgi kullan.
+Rol 64, görev etiketi 160 karakterle sınırlıdır. İstersen bildirime
+`--file src/menu.tsx` ekleyebilirsin. **Dosyalar** sekmesinde bu yol
+elle bildirilen bir çalışma dosyası olarak görünür.
+
+| Durum | Anlamı |
+|---|---|
+| `working` | Çalışma bildirildi. Beş dakika yeni bildirim gelmezse **Sinyal eski** görünür. |
+| `review` | Sonuç incelemede. |
+| `blocked` | İlerleme bir engele takıldı. |
+| `idle` | Ajan bekliyor. |
+| `done` | Gönderen işin bittiğini bildirdi. |
+| `stopped` | Oturum için durma bildirimi geldi. |
+
+## Otomatik alt ajan bildirimlerini aç
+
+Önce projede `agentbase init` ile kurulum yapılmış veya yukarıdaki gibi bir
+bildirim kaydedilmiş olmalı. Aşağıdaki komutlar yalnızca ayar taslağı yazdırır.
+
+```sh
+agentbase office hooks --provider codex
+agentbase office hooks --provider claude
+```
+
+Desteklenen düzenleme olaylarında dosya adını da almak istiyorsan yukarıdaki
+komuta `--with-edits` ekle. Oluşturulan ek `PostToolUse` kancası Codex
+`apply_patch` veya Claude Code `Edit` ve `Write` olaylarındaki tanınan,
+proje içi kaynak yollarını işler. Dosya içeriklerini veya komutları saklamaz.
+Gizli dizinler, yaygın sır yolları ve desteklenmeyen uzantılar atlanır.
+Adı hassas dosyalarla çalışırken bu özelliği kapalı tut.
+Kaynak oturum ve ajan kimliği yoksa **Kimlik yok** görünür.
+Araç olayı yazımın başarılı olduğunu kanıtlamaz. Terminal veya harici
+editörlerden gelen değişiklikler kendiliğinden tanımlanmaz.
+
+1. Kullandığın sağlayıcının çıktısını incele. Komutun çalışacağı ortamda
+   güvenilir `agentbase` yürütülebilir dosyasına erişilebildiğini doğrula.
+   Çalışma dizini değişebiliyorsa her olayın komutunda `agentbase`
+   ile `office` arasına `--project "PROJE_YOLU"` ekle. JSON içindeki çift
+   tırnakları ve ters eğik çizgileri uygun şekilde kaçır.
+2. [Codex kanca belgelerine](https://learn.chatgpt.com/docs/hooks) göre
+   güvenilen projenin `.codex/hooks.json` dosyasına Codex ayarlarını birleştir.
+   Codex'te yeni veya değişmiş kancaları inceleyip güvendiğin tanımları onayla.
+3. [Claude Code kanca belgelerine](https://code.claude.com/docs/en/hooks) göre
+   projeye özel kişisel ayarlar için `.claude/settings.local.json` kullan.
+   Yönetici ilkeleri özel kancaları kısıtlayabilir. Her iki sağlayıcıda da var
+   olan ayarları ve kancaları koru. Aynı komutu iki kez ekleme.
+4. Yeni bir oturumda izinli bir alt ajan çalışması sırasında **Hareketler**
+   listesini kontrol et. Kanca çalışmıyorsa proje yolunu, komutu ve sağlayıcının
+   izinlerini kontrol et. Gerekirse elle bildirim kullan.
+
+Sağlayıcı `SubagentStart` ve `SubagentStop` olaylarını ilettiğinde
+`agentbase office hook` bunları sırasıyla `working` ve `stopped` olarak kaydeder.
+Kanca görev etiketi olarak olay adını kaydeder. Yeniden çağrılan çalışanın
+görünmesi için yeni bir başlangıç olayı gerekir. Kancalar sürekli sinyal göndermez.
+
+Proje modunda filtreler görünen kayıtları değiştirir. Erişim yetkisini değiştirmez.
+
+**Bağlı** ibaresi panonun sunucuya bağlanabildiğini gösterir. Proje modunda **Görev planı**
+`.agentbase/tasks.json` içindeki görevleri gösterir. Bir görevin üstlenilmesi
+oturumun çalıştığını kanıtlamaz. Kancalar ve elle bildirimler görev durumunu
+değiştirmez. Durma bildirimi başarı veya kabul anlamına gelmez.
+
+## Gizlilik ve kapatma
+
+Sunucu yalnızca `127.0.0.1` adresinde dinler. Ayrı oturum açma denetimi yoktur.
+Bu makinedeki başka hesaplar ve işlemler de panoya erişebilir. Portu paylaşma
+veya dışarı yönlendirme. Pano proje adını ve etiketleri gösterir. Proje modunda
+görev açıklamalarının ilk 160 karakteri de görünür. Bu alanlara sır, kişisel veri,
+komut çıktısı veya istem metni koyma.
+
+AgentBase kancası ham oturum ve ajan kimliklerini birlikte özetleyip ilk 12
+onaltılık karakteri kullanır. İstemleri, konuşma dökümlerini, araç girdilerini
+ve model yanıtlarını saklamaz. Sağlayıcının kendi kayıt ilkesi ayrıdır.
+`.agentbase/office.json` son 200 bildirimi ve 200 oturuma kadar son durumu saklar.
+Pano son 20 olayı ve en fazla 20 dosya bildirimini listeler.
+Yerel kayıt dosyasını sürüm kontrolü dışında tut.
+
+Sunucu terminalinde **Ctrl+C** ile odayı kapat. Sekmeyi kapatmak sunucuyu
+durdurmaz. Kancalar sunucudan bağımsız olarak kayıt yazabilir. Otomatik kaydı
+durdurmak için eklediğin AgentBase kancalarını sağlayıcı ayarlarından kaldır.
+Önceden yazılan yerel geçmiş korunur.

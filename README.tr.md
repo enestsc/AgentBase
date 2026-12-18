@@ -6,6 +6,29 @@ için bağımlılıksız küçük bir Python CLI. İngilizce: [README.md](README
 
 AgentBase bir çıkarım (inference) çerçevesi değildir; mevcut ajan çalışma zamanlarını kullanır.
 
+## Canlı çalışma odası
+
+`agentbase office --all-projects --session-names` komutunu bir kez çalıştır ve
+[canlı ofisi](http://127.0.0.1:8765/) aç. Tek ekrandaki sol panelde **proje → sağlayıcı → oturum → ajan**
+sırasını izle. Genel görünüm etkin ekibi, oturum seçimi o konuşmanın tamamlanan
+ajanlarını da gösterir. Son 24 saatin kayıtları ve etkin sayısı ayrıdır. Masa sayısı
+eşzamanlı çalışma sınırını belirlemez. Başlıkların aynı makinede görünmesini
+istemiyorsan `--session-names` seçeneğini çıkar. Yerel portta ayrıca kimlik doğrulama yoktur.
+[Ofis rehberi](docs/office.tr.md) proje, konuşma ve kanca seçeneklerini açıklar.
+
+## Kaynaklar ve katkı sahipleri
+
+21 yerleşik beceri ve 19 uzman rolü paketle gelir. [Kullanıcı kurulumuna](docs/user-setup.md)
+isteğe bağlı 23 özgün beceri eklenebilir. Dış kaynakların kancaları otomatik kurulmaz.
+
+| Özgün proje | AgentBase ile ilişkisi |
+|---|---|
+| [Jesse Vincent ve katkıcılar · Superpowers](https://github.com/obra/superpowers) | 15 özgün becerinin tamamı isteğe bağlı. Üç yerleşik [uyarlama](docs/superpowers.tr.md) hata ayıklama, test ve teslim doğrulamasını kapsar. |
+| [Emil Kowalski · Skills](https://github.com/emilkowalski/skills) | Altı özgün tasarım, hareket ve performans becerisi seçildi. |
+| [Nutlope · Hallmark](https://github.com/Nutlope/hallmark) | Özgün Hallmark becerisi ve yardımcı dosyaları. [Ürüne özgü tasarım](docs/design.tr.md) için ayrıca yerleşik inceleme becerileri bulunur. |
+| [Multica · Andrej Karpathy Skills](https://github.com/multica-ai/andrej-karpathy-skills) | Özgün karpathy-guidelines becerisi. Yerleşik iş akışı kapsam, varsayım ve kanıt kontrollerini içerir. |
+| [Cloudflare · Security Audit Skill](https://github.com/cloudflare/security-audit-skill) | Yöntem referansı. AgentBase’in kendi [savunma kontrolleri](docs/security-controls.md) ayrı inceleme, izole regresyon ve bağımsız doğrulamayı destekler. |
+
 ## Kurulum
 
 Python 3.11+ gerekir. Çalışma zamanı bağımlılığı yoktur.
@@ -20,6 +43,14 @@ agentbase doctor
 `init --dry-run` tüm değişiklikleri önceden gösterir. Mevcut `AGENTS.md` / `CLAUDE.md` içeriği
 bayt bayt korunur; AgentBase yalnızca işaretli bir bloğa sahiptir. CLI'yi yükselttikten sonra
 `agentbase update` çalıştırın; yerel olarak düzenlenmiş yönetilen dosyalar ezilmez.
+
+Modeli ve eforu Codex veya Claude Code seçsin istiyorsanız ilk kurulumda
+`agentbase init --model-policy host` kullanın. Mevcut projede önce
+`agentbase update --model-policy host --dry-run` ile değişiklikleri inceleyin,
+sonra `--dry-run` olmadan çalıştırın. Varsayılan rol ayarlarına dönmek için
+`--model-policy role` kullanın. Tercih güncellemelerde korunur ve `doctor` çıktısında görünür.
+
+İlk görevden arşivlemeye kadar [Codex ve Claude Code kullanım rehberi](docs/workflow.tr.md).
 
 ## Kurulan dosyalar
 
@@ -38,11 +69,19 @@ gerekir; eksikse anlaşılır hata verilir. `tasks validate --file` bağımsız 
 
 ```text
 agentbase roles | skills            rolleri / skill'leri listeler
+agentbase orchestrate frontend --goal "Sayfa mobilde kullanılabiliyor" --read spec.md --write src/ui
+agentbase office                    isteğe bağlı yerel çalışma odasını açar
+agentbase security check --file report.json --revision REV --require ID
 agentbase uninstall [--dry-run] [--purge]   yönetilen dosya/blokları kaldırır; --purge .agentbase durumunu da siler
 agentbase configure --mode sequential|safe-parallel
 agentbase context ...              bütçeli dosya getirme (tahmini boyut)
 agentbase explain [--write]        kanıta dayalı yapı haritası (model çağrısı yok)
 agentbase tasks ...                görev DAG'ını doğrula / planla / durum geçişi
+agentbase tasks ready --explain    önerilen görevleri ve bekleme nedenlerini gösterir
+agentbase tasks brief ID           görev özetini durumu değiştirmeden gösterir
+agentbase tasks start ID           görevi üstlenir ve ajana verilecek özeti döndürür
+agentbase tasks show --id ID       tek görevi kayıtlı devriyle birlikte gösterir
+agentbase tasks archive --dry-run  tamamlanmış planı arşivlemeden önce gösterir
 agentbase tasks validate-handoff --file handoff.json   devir alanlarını ve yazma kapsamını doğrula
 agentbase memory ...               kanıtlı notlar, senkronizasyon, devir teslim
 agentbase memory list              kimlikleri ve düzenleme çakışmalarını gösterir
@@ -58,9 +97,8 @@ agentbase init --provider both --dry-run   # önizleme, hiçbir şey yazmaz
 agentbase init --provider both
 agentbase doctor                           # çevrimdışı tanılama
 agentbase tasks import --file examples/tasks.example.json
-agentbase tasks ready                      # şimdi başlayabilecek görevler (işçi başlatmaz)
-agentbase tasks transition api-design ready
-agentbase tasks transition api-design running
+agentbase tasks ready --explain            # görevleri önerir, ajan başlatmaz
+agentbase tasks start api-design           # görevi üstlen, özeti mimara ilet
 agentbase tasks validate-handoff --file handoff.json  # gerçek gözlemlerle hazırla; examples/handoff.example.json
 agentbase tasks transition api-design review --handoff-file handoff.json
 agentbase tasks transition api-design completed --evidence "docs/health-contract.md kabul edildi"
@@ -78,7 +116,7 @@ Kanıt indeksi yeni not veya bakım yazımında v2'ye yükselir.
 
 `handoff.json`, [örnekten](examples/handoff.example.json) gerçek gözlemlerle hazırlanır.
 [Devir şeması](docs/handoffs.md): review için devir; tamamlanma için başarılı gözlem,
-çözülmemiş hata olmaması ve verification kanıtı gerekir. Araç kimlik/alan/kapsam/bütçeyi
+çözülmemiş hata olmaması ve son adımda yeni `--evidence` kanıtı gerekir. Araç kimlik/alan/kapsam/bütçeyi
 doğrular, kontrolleri çalıştırmaz. Yeniden çalışma eski devri geçersiz kılar;
 devirsiz eski completed görevler okunur ama uyarıyla gösterilir.
 
@@ -89,7 +127,16 @@ low, mimar/güvenlik Sol/Opus + high. [Alanlar ve kaynaklar](docs/provider-model
 [Prompt denetimi ve önerilen diff](docs/prompt-audit.md), sahiplik/salt okuma
 sınırlarını ve yedi skill'in tetikleyici düzeltmelerini açıklar; gerçek model oturumu denenmedi.
 
-Katalog artık 10 skill içerir. Yeni `agentbase-prepare-release`, `agentbase-changelog`
+Ana oturum şef ajan olarak 19 uzman rolü ve 21 beceriyi yönetir.
+`agentbase orchestrate` komutu `frontend`, `security` ve `fix` akışları için
+görev planı üretir. Hedefi ve dosya kapsamını belirt. Planı inceleyip
+`--apply` ile içe aktar. Komut kendi başına ajan başlatmaz.
+
+- [Arayüz becerileri](docs/design.tr.md) gerçek içeriğe göre düzen, hareket ve bağımsız görsel incelemeyi kapsar.
+- [Güvenlik](docs/security-controls.md) inceleme, izole test ve bağımsız doğrulamayı ayırır.
+- [Superpowers](docs/superpowers.tr.md) uyarlamaları test odaklı geliştirme, kök neden analizi ve teslimden önce doğrulama sağlar.
+
+`agentbase-prepare-release`, `agentbase-changelog`
 ve `agentbase-pr-summary`, sürüm hazırlığı, değişiklik notu ve PR taslağı üretir;
 uzak yayınlama için yetki gerekir. Mevcut projede önce `agentbase update --dry-run`,
 incelemeden sonra `agentbase update` çalıştırılır.
@@ -103,5 +150,7 @@ incelemeden sonra `agentbase update` çalıştırılır.
 
 Varsayılan yürütme sıralıdır (eşzamanlılık 1). `safe-parallel` isteğe bağlıdır; yalnızca uyumlu
 okuyucuları paralel çalıştırır, yazıcılar sıraya alınır.
+Önce en uzun bağımlılık zincirinin başındaki görev önerilir. Zincir uzunluğu görev
+sayısıyla ölçülür. Eşitlikte görev kimliği belirleyicidir. Bu sıralama süre tahmini yapmaz.
 
 Lisans: MIT.

@@ -8,9 +8,10 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import __version__, local, memory, tasks
+from . import __version__, local, memory, office, orchestrator, security, tasks
+from .brief import task_brief
 from .catalog import role_prompt, roles, skills
-from .config import DEFAULT, limits, load_config, validate_config
+from .config import DEFAULT, MODEL_POLICIES, limits, load_config, validate_config
 from .context import retrieve
 from .explain import project_report, report_changes
 from .fs import AgentBaseError, batch_write, confined, json_text, project_lock, read_json
@@ -22,11 +23,22 @@ def parser() -> argparse.ArgumentParser:
     app.add_argument("--version", action="version", version=__version__)
     app.add_argument("--project", type=Path, default=Path.cwd(), help="Existing project root (default: current directory)")
     commands = app.add_subparsers(dest="command", required=True)
+    office.register_parser(commands)
+    security.register_parser(commands)
+    lead = commands.add_parser("orchestrate", help="Preview a specialist task plan without starting workers")
+    lead.add_argument("track", choices=list(orchestrator.TRACKS))
+    lead.add_argument("--goal", required=True, help="Observable outcome")
+    lead.add_argument("--read", action="append", required=True, help="Input path, repeatable")
+    lead.add_argument("--write", action="append", required=True, help="Output path (isolated tests for security), repeatable")
+    lead.add_argument("--apply", action="store_true", help="Import the plan into an initialized project")
     init = commands.add_parser("init", help="Install minimal project integration; preserve existing instructions")
     init.add_argument("--provider", choices=("codex", "claude", "both"), default="both")
     init.add_argument("--dry-run", action="store_true")
     update = commands.add_parser("update", help="Regenerate managed files after upgrading the CLI")
     update.add_argument("--dry-run", action="store_true")
+    for command in (init, update):
+        command.add_argument("--model-policy", choices=MODEL_POLICIES,
+                             help="Use role recommendations or omit model and effort fields for host defaults")
     remove = commands.add_parser("uninstall", help="Remove AgentBase-managed files and blocks; user content is preserved")
     remove.add_argument("--dry-run", action="store_true")
     remove.add_argument("--purge", action="store_true", help="Also delete .agentbase state (config, tasks, memory, reports)")
@@ -47,8 +59,18 @@ def parser() -> argparse.ArgumentParser:
     for name in ("validate", "import"):
         sub = tc.add_parser(name)
         sub.add_argument("--file", required=name == "import", type=Path)
-    for name in ("show", "ready", "sync"):
-        tc.add_parser(name)
+    tc.add_parser("sync")
+    show = tc.add_parser("show", help="Inspect the plan or a single task including its handoff")
+    show.add_argument("--id")
+    ready = tc.add_parser("ready", help="Propose a compatible batch, longest downstream chain first")
+    ready.add_argument("--explain", action="store_true", help="Explain selections and waiting tasks")
+    for name, help_text in (("brief", "Preview one task without changing state"),
+                            ("start", "Claim a pending or ready task and return its brief without launching a worker")):
+        sub = tc.add_parser(name, help=help_text)
+        sub.add_argument("id")
+        sub.add_argument("--context", action="append", metavar="PATH", help="Attach one in-scope file, repeatable")
+    archive = tc.add_parser("archive", help="Archive a fully completed plan and clear the active task list")
+    archive.add_argument("--dry-run", action="store_true")
     hv = tc.add_parser("validate-handoff", help="Validate a worker handoff against its current task scope")
     hv.add_argument("--file", required=True, type=Path)
     trans = tc.add_parser("transition")
@@ -57,6 +79,9 @@ def parser() -> argparse.ArgumentParser:
     trans.add_argument("--evidence", action="append")
     trans.add_argument("--reason", default="")
     trans.add_argument("--handoff-file", type=Path)
+    trans.add_argument("--security-file", type=Path, help="Control report required for security-verifier completion")
+    trans.add_argument("--revision", help="Expected security report revision")
+    trans.add_argument("--require", action="append", help="Required security control ID, repeatable")
     mem = commands.add_parser("memory", help="Evidence-backed notes, state synchronization and handoff")
     mc = mem.add_subparsers(dest="memory_command", required=True)
     note = mc.add_parser("note")
@@ -113,13 +138,24 @@ def doctor(root: Path) -> dict:
         local.endpoint_url(config["local_model"]["endpoint"])
         warnings.append("Local model enabled; calls still require --consent. Ollama server locality is user-managed.")
     return {"ok": not issues, "version": __version__, "installed_version": manifest["version"],
-            "issues": issues, "warnings": warnings, "context_limits": limits(config),
+            "issues": issues, "warnings": warnings, "context_limits": limits(config), "model_policy": config["model_policy"],
             "native_executables": {p: bool(shutil.which(p)) for p in config["providers"]},
             "runtime_note": "Discovery/permissions/concurrency must be verified in the host. No native model session was executed."}
 
 
 def run(args: argparse.Namespace) -> dict | str:
     root = args.project.resolve()
+    if args.command == "office":
+        return office.run(args, root)
+    if args.command == "security":
+        return security.run(args)
+    if args.command == "orchestrate":
+        plan = orchestrator.propose(args.track, args.goal, args.read, args.write)
+        if args.apply:
+            if not confined(root, ".agentbase/config.json").is_file():
+                raise AgentBaseError("Project is not initialized. Run agentbase init first.")
+            return tasks.import_plan(root, plan)
+        return plan
     # Harici plan doğrulaması bağımsızdır; proje işlemleri önce kurulum ister.
     standalone_plan = args.command == "tasks" and args.task_command == "validate" and args.file
     if args.command in {"explain", "context", "memory", "tasks"} and not standalone_plan:
@@ -127,9 +163,9 @@ def run(args: argparse.Namespace) -> dict | str:
             raise AgentBaseError("Project is not initialized; first run `agentbase init` (önce `agentbase init` çalıştır).")
     if args.command == "init":
         providers = ["codex", "claude"] if args.provider == "both" else [args.provider]
-        return install(root, providers=providers, dry_run=args.dry_run)
+        return install(root, providers=providers, dry_run=args.dry_run, model_policy=args.model_policy)
     if args.command == "update":
-        return install(root, update=True, dry_run=args.dry_run)
+        return install(root, update=True, dry_run=args.dry_run, model_policy=args.model_policy)
     if args.command == "uninstall":
         return uninstall(root, purge=args.purge, dry_run=args.dry_run)
     if args.command == "doctor":
@@ -153,6 +189,10 @@ def run(args: argparse.Namespace) -> dict | str:
             batch_write(root, {".agentbase/config.json": json_text(config)})
         return config
     if args.command == "tasks":
+        if args.task_command in ("brief", "start"):
+            return task_brief(root, args.id, start=args.task_command == "start", paths=args.context)
+        if args.task_command == "archive":
+            return tasks.archive(root, dry_run=args.dry_run)
         if args.task_command == "validate-handoff":
             value = read_json(args.file)
             target = next((t for t in tasks.load_plan(root)["tasks"] if t["id"] == value.get("task_id")), None)
@@ -171,9 +211,18 @@ def run(args: argparse.Namespace) -> dict | str:
             return tasks.sync(root)
         if args.task_command == "transition":
             return tasks.transition(root, args.id, args.status, evidence=args.evidence, reason=args.reason,
+                                    security_file=args.security_file, revision=args.revision, required=args.require,
                                     handoff=read_json(args.handoff_file) if args.handoff_file else None)
+        if args.task_command == "ready":
+            config = load_config(root)
+            return tasks.schedule_report(read_json(confined(root, tasks.PLAN)), config, explain=args.explain)
         plan = tasks.load_plan(root)
-        return {"ready": tasks.schedule(plan, load_config(root)), "launches_workers": False} if args.task_command == "ready" else plan
+        if args.id is not None:
+            for task in plan["tasks"]:
+                if task["id"] == args.id:
+                    return task
+            raise AgentBaseError(f"Unknown task: {args.id}")
+        return plan
     if args.command == "context":
         return retrieve(root, args.paths, load_config(root))
     if args.command == "explain":
@@ -205,10 +254,16 @@ def run(args: argparse.Namespace) -> dict | str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows pipes may otherwise fail to encode a brief after its task has been claimed.
+    if argv is None:
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", newline="\n")
     args = parser().parse_args(argv)
     try:
         result = run(args)
-        print(result if isinstance(result, str) else json_text(result), end="" if isinstance(result, str) and result.endswith("\n") else "\n")
+        output = result if isinstance(result, str) else json_text(result)
+        print(output, end="" if output.endswith("\n") else "\n")
         return 1 if isinstance(result, dict) and result.get("ok") is False else 0
     except (AgentBaseError, OSError, UnicodeError) as exc:
         print(json_text({"error": str(exc)}), file=sys.stderr, end="")

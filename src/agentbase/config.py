@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .fs import AgentBaseError, confined, read_json
 
+MODEL_POLICIES = ("role", "host")
 PROFILES = {
     "minimal": {"max_document_bytes": 12_000, "max_file_bytes": 40_000,
                 "max_files": 200, "max_handoff_chars": 3_000, "memory_max_chars": 12_000},
@@ -16,6 +17,7 @@ PROFILES = {
 DEFAULT = {
     "schema_version": 1,
     "providers": ["codex", "claude"],
+    "model_policy": "role",
     "context_profile": "balanced",
     "context_overrides": {},
     "execution": {"mode": "sequential", "max_concurrency": 1},
@@ -25,13 +27,17 @@ DEFAULT = {
 
 
 def validate_config(value: dict) -> dict:
-    if set(value) != set(DEFAULT) or value.get("schema_version") != 1:
+    # Older schema-v1 projects always generated role-specific model settings.
+    value = {"model_policy": "role"} | value
+    if set(value) != set(DEFAULT) or type(value.get("schema_version")) is not int or value["schema_version"] != 1:
         raise AgentBaseError("Unsupported configuration schema/keys; use schema_version 1.")
+    if value["model_policy"] not in MODEL_POLICIES:
+        raise AgentBaseError("model_policy must be role or host.")
     providers = value["providers"]
     if (not isinstance(providers, list) or not providers or
             any(p not in ("codex", "claude") for p in providers) or len(set(providers)) != len(providers)):
         raise AgentBaseError("providers must contain codex and/or claude without duplicates.")
-    if value["context_profile"] not in PROFILES:
+    if not isinstance(value["context_profile"], str) or value["context_profile"] not in PROFILES:
         raise AgentBaseError("context_profile must be minimal, balanced, or deep.")
     overrides = value["context_overrides"]
     if not isinstance(overrides, dict) or set(overrides) - set(PROFILES["balanced"]):

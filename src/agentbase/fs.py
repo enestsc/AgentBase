@@ -10,6 +10,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+MAX_JSON_BYTES = 4_000_000
+
 
 class AgentBaseError(ValueError):
     """An actionable user/configuration error."""
@@ -55,7 +57,7 @@ def json_text(value: object) -> str:
 
 def read_json(path: Path) -> dict:
     try:
-        if path.stat().st_size > 4_000_000:
+        if path.stat().st_size > MAX_JSON_BYTES:
             raise AgentBaseError(f"JSON file exceeds 4 MB: {path.name}")
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:

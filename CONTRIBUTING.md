@@ -6,9 +6,19 @@ Python 3.11+ gerekir. Çalışma zamanı bağımlılığı eklemeyin; yalnızca 
 
 ```bash
 pip install -e ".[dev]"
-ruff check src tests
+ruff check src tests scripts
 python -m unittest discover -s tests
 ```
+
+Ofis arayüzünü değiştirirken Node.js 22 veya üzeriyle `node --check src/agentbase/assets/office.js`
+ve `node --test tests/office-ui.test.cjs` çalıştırın. Bu testler için npm paketi gerekmez.
+Arama, kimlik ve sayfalama mantığı otomatik sınanır. Tarayıcıda ayrıca oturum
+seçimini, klavye odağını, dar ekranı ve bağlantı geri geldiğinde güncellemeyi kontrol edin.
+
+Derlenmiş paketi sınamak için ayrı bir sanal ortama oluşturduğunuz wheel dosyasını
+kurun ve o ortamdan `python scripts/check_wheel.py` çalıştırın. Betik geçici
+projelerde üç kurulum biçimini ve görev yaşam döngüsünü kontrol eder.
+Model çağrısı yapmaz.
 
 ## Kurallar
 

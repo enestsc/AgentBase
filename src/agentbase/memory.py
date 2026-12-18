@@ -10,7 +10,7 @@ from .config import limits, load_config
 from .context import read_source
 from .explain import project_report, report_changes
 from .fs import AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json
-from .tasks import load_plan
+from .tasks import ACTIVE, PLAN, load_plan, schedule
 
 CATEGORIES = ("overview", "decision", "milestone", "issue", "question", "relationship")
 INDEX = ".agentbase/memory/evidence.json"
@@ -187,7 +187,26 @@ def sync_memory(root: Path, *, deep: bool = False) -> dict:
 
 def handoff(root: Path) -> str:
     config = load_config(root)
-    parts = ["# Session handoff", "", state_text(load_plan(root)),
+    plan = read_json(confined(root, PLAN))
+    ready = schedule(plan, config)
+    # Put the work needed to resume ahead of long historical verification logs.
+    active, blocked, waiting, done = [], [], [], []
+    for task in plan["tasks"]:
+        if task["status"] in ACTIVE:
+            active.append(task)
+        elif task["status"] in ("blocked", "failed"):
+            blocked.append(task)
+        elif task["status"] == "completed":
+            done.append(task)
+        else:
+            waiting.append(task)
+    waiting.sort(key=lambda item: item["id"] not in ready)
+    parts = ["# Session handoff", "",
+             "Active claims: " + (", ".join(item["id"] for item in active) or "none"),
+             "Suggested batch: " + (", ".join(ready) or "none"),
+             f"Blocked or failed: {len(blocked)}. Completed: {len(done)} of {len(plan['tasks'])}.",
+             "Inspect one task with agentbase tasks show --id ID.", "",
+             state_text({"tasks": active + blocked + waiting + done}),
              "Next read: .agentbase/memory/overview.md, relevant source and current verification artifacts.", ""]
     for name, content in notes(root).items():
         if name != "status":

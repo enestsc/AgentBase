@@ -130,10 +130,10 @@ class InstallTests(unittest.TestCase):
         generated = render(["codex", "claude"])
         for role in roles():
             codex, claude = (role["model_recommendations"][key] for key in ("codex", "claude"))
-            if role["id"] in {"architect", "security-reviewer"}:
+            if role["id"] in {"architect", "security-reviewer", "security-test-engineer", "security-verifier"}:
                 self.assertEqual((codex["model"], codex["model_reasoning_effort"]), ("gpt-6.1-sol", "high"))
                 self.assertEqual(claude, {"model": "opus", "effort": "high"})
-            elif role["access"] == "read":
+            elif role["access"] == "read" and role["id"] != "design-reviewer":
                 self.assertEqual((codex["model"], codex["model_reasoning_effort"]), ("gpt-6-luna", "low"))
                 self.assertEqual(claude, {"model": "haiku", "effort": "low"})
         for name, content in skills().items():

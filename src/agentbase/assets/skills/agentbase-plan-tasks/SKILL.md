@@ -6,6 +6,12 @@ description: Use when dependent components or justified specialists require a co
 For small work, implement directly. Otherwise read `.agentbase/policy.md` and
 `.agentbase/config.json`. The primary host session remains the Orchestrator.
 
+For recurring workflows preview `agentbase orchestrate frontend --goal "..." --read INPUT --write OUTPUT`.
+Use `fix` for a regression or `security` for a declared control review with
+isolated tests as the sole write target. Tailor the proposed JSON if needed.
+Use `--apply` only for a reviewed plan that already matches the request.
+Keep the implementer and independent reviewer distinct. Do not invent actors.
+
 Prepare JSON with `schema_version: 1` and `tasks`. Each task needs `id`,
 `description`, `role` (an AgentBase role ID), `dependencies` (IDs), `inputs`,
 `outputs`, `scope` (`[{"path":"src/service.py","access":"write"}]`),
@@ -13,15 +19,22 @@ Prepare JSON with `schema_version: 1` and `tasks`. Each task needs `id`,
 `acceptance` (checkable criteria), `status: "pending"`, `verification: []`,
 and `blocking_reason: ""`. Inputs, outputs and acceptance are nonempty string
 lists. Directory scopes include descendants; `.` covers the project. No globs.
-Use narrow scopes. Give shared mutable environments resource claims. Unknown
+Use narrow scopes, including read claims for required input files.
+Give shared mutable environments resource claims. Unknown
 runtime effects require exclusive write claims.
 
 Separate contracts from implementation when useful. Do not invent dependencies.
 Run `agentbase tasks validate --file plan.json`, then the Orchestrator imports it
 using `agentbase tasks import --file plan.json`. Import refuses to replace
-existing nonempty work. `agentbase tasks sync` promotes eligible pending tasks;
-`agentbase tasks ready` proposes a deterministic compatible batch, without
-launching workers. Claim each task via `agentbase tasks transition ID running`.
+existing nonempty work. `agentbase tasks ready` suggests a compatible batch,
+longest downstream chain first. Use `--explain` to diagnose waiting tasks.
+
+Preview with `agentbase tasks brief ID` when needed. Claim a pending or ready
+task with `agentbase tasks start ID` and give the resulting brief to the named
+worker. Neither command launches workers. Attach only essential, reviewed
+files using repeated `--context PATH`. Read omitted dependency details with
+`agentbase tasks show --id ID`. Escalate missing inputs and respect scope.
+On interruption inspect existing running claims before resuming.
 
 Use native specialists if available, otherwise apply the appropriate canonical
 role in `.agentbase/roles/` sequentially. Do not use recursive delegation. Respect
@@ -42,3 +55,7 @@ does not execute checks. Rework via running or a retry discards the old handoff.
 Use `blocked --reason "..."` for missing inputs; investigate before retrying via
 `pending`. Never complete another task by implication. CLI claims are advisory
 to the host; they do not intercept filesystem writes or spawn agents.
+
+When all tasks are complete and a new milestone is requested, preview
+`agentbase tasks archive --dry-run`. With authorization, archive the completed
+plan before importing the next one. Refresh derived state with `agentbase memory sync`.

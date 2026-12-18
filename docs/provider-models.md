@@ -3,6 +3,13 @@
 Resmî belge kontrolü: 2026-11-10. Bunlar başlangıç önerileridir; kalite ve
 maliyet ölçümü yapılmadı. Model erişimi hesaba, sağlayıcıya ve istemciye bağlıdır.
 
+Varsayılan `role` seçimi aşağıdaki alanları üretir. Projenin model adı ya da
+efor belirtmemesi için `agentbase init --model-policy host` kullanılabilir.
+Bu seçenek Codex TOML dosyalarında `model` ve `model_reasoning_effort`, Claude Code
+ajanlarında `model` ve `effort` alanlarını kaldırır. Rol metni ve araç kapsamı korunur.
+Mevcut kurulumlarda `agentbase update --model-policy host --dry-run` ile önizleyin.
+Tercih `.agentbase/config.json` içinde saklanır. Eski yapılandırmalar `role` olarak okunur.
+
 | İş | Codex | Claude Code |
 |---|---|---|
 | Basit okuyucu | `gpt-6-luna`, `low` | `haiku`, `low` |

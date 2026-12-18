@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .adapters import instruction_bodies, render
-from .config import DEFAULT, load_config
+from .config import DEFAULT, load_config, validate_config
 from .fs import AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json
 
 START = "<!-- agentbase:begin -->"
@@ -38,7 +38,7 @@ def owned_path(name: str, kind: str) -> bool:
     if kind == "block":
         return name in ("AGENTS.md", "CLAUDE.md")
     return kind == "file" and bool(re.fullmatch(
-        r"(?:\.agentbase/policy\.md|\.agentbase/roles/[a-z0-9-]+\.md|"
+        r"(?:\.agentbase/policy\.md|\.agentbase/licenses/superpowers\.md|\.agentbase/roles/[a-z0-9-]+\.md|"
         r"\.codex/agents/agentbase-[a-z0-9-]+\.toml|"
         r"\.(?:agents|claude)/skills/agentbase-[a-z0-9-]+/SKILL\.md|"
         r"\.claude/agents/agentbase-[a-z0-9-]+\.md)", name))
@@ -59,7 +59,8 @@ def load_manifest(root: Path) -> dict:
     return value
 
 
-def prepare(root: Path, *, update: bool, providers: list[str] | None = None) -> dict[str, str | None]:
+def prepare(root: Path, *, update: bool, providers: list[str] | None = None,
+            model_policy: str | None = None) -> dict[str, str | None]:
     manifest_exists = confined(root, MANIFEST).exists()
     if update != manifest_exists:
         raise AgentBaseError("Already initialized; use update." if manifest_exists else "Not initialized; use init.")
@@ -67,7 +68,10 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None) -> 
     config = load_config(root) if update else deepcopy(DEFAULT)
     if providers:
         config["providers"] = providers
-    generated = render(config["providers"])
+    change_policy = model_policy is not None and model_policy != config["model_policy"]
+    if change_policy:
+        config = validate_config(config | {"model_policy": model_policy})
+    generated = render(config["providers"], model_policy=config["model_policy"])
     blocks = instruction_bodies(config["providers"])
     desired = {name: ("file", body) for name, body in generated.items()}
     desired.update({name: ("block", f"{START}\n{body.rstrip()}\n{END}") for name, body in blocks.items()})
@@ -109,6 +113,8 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None) -> 
             changes[name] = parts[0] + parts[2]
         else:
             changes[name] = None
+    if update and change_policy:
+        changes[".agentbase/config.json"] = json_text(config)
     if not update:
         seeds = {
             ".agentbase/config.json": json_text(config),
@@ -199,15 +205,15 @@ def uninstall(root: Path, *, purge: bool = False, dry_run: bool = False) -> dict
 
 
 def install(root: Path, *, update: bool = False, providers: list[str] | None = None,
-            dry_run: bool = False) -> dict:
+            dry_run: bool = False, model_policy: str | None = None) -> dict:
     root = root.resolve()
     if not root.is_dir():
         raise AgentBaseError("Project directory must already exist.")
     if dry_run:
-        changes = prepare(root, update=update, providers=providers)
+        changes = prepare(root, update=update, providers=providers, model_policy=model_policy)
     else:
         with project_lock(root):
-            changes = prepare(root, update=update, providers=providers)
+            changes = prepare(root, update=update, providers=providers, model_policy=model_policy)
             batch_write(root, changes)
     return {"dry_run": dry_run, "version": __version__,
             "changes": [{"path": name, "action": "remove" if body is None else "write"}

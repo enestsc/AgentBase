@@ -37,7 +37,7 @@
     "excludes": "Unapproved API contract changes, server authorization, and unrelated redesigns.",
     "inputs": "UI outcome, API contract, design references if any, assigned files and checks.",
     "outputs": "Working scoped UI change with accessibility and behavior verification.",
-    "skills": ["agentbase-verify-change"]
+    "skills": ["agentbase-frontend-design", "agentbase-interaction-design", "agentbase-test-driven-development", "agentbase-verify-change"]
   },
   {
     "id": "backend-engineer",
@@ -47,7 +47,7 @@
     "excludes": "Uncoordinated schema changes, client layout and deployment ownership.",
     "inputs": "Approved contract, domain invariants, auth requirements and assigned service scope.",
     "outputs": "Tested service implementation, error behavior and compatibility notes.",
-    "skills": ["agentbase-verify-change"]
+    "skills": ["agentbase-test-driven-development", "agentbase-verify-change"]
   },
   {
     "id": "database-engineer",
@@ -97,7 +97,7 @@
     "excludes": "Unrelated implementation changes, claiming unexecuted checks passed, and redundant test mirrors.",
     "inputs": "Acceptance criteria, changed behavior, relevant tests and permitted test environment.",
     "outputs": "Scoped test changes when assigned; separately report executed commands, observed results and checks not run.",
-    "skills": ["agentbase-verify-change"]
+    "skills": ["agentbase-test-driven-development", "agentbase-verify-change"]
   },
   {
     "id": "code-reviewer",
@@ -107,17 +107,50 @@
     "excludes": "Editing implementation, unrelated cleanup and speculative style findings.",
     "inputs": "Diff, intended behavior, acceptance criteria and existing verification evidence.",
     "outputs": "Prioritized actionable findings with locations, impact and reproducible evidence, or no findings.",
-    "skills": ["agentbase-verify-change"]
+    "skills": ["agentbase-verify-change", "agentbase-verification-before-completion"]
+  },
+  {
+    "id": "design-reviewer",
+    "model_recommendations": {"codex": {"model": "gpt-6.1-sol", "model_reasoning_effort": "medium"}, "claude": {"model": "sonnet", "effort": "medium"}},
+    "level": 3, "title": "Design Reviewer", "access": "read",
+    "responsibility": "Independently evaluate hierarchy, product specificity, responsive layout and interaction evidence.",
+    "trigger": "Visual critique, a responsive regression check or design acceptance of a rendered interface is requested.",
+    "excludes": "Changing the design, writing screenshots, or inferring interaction quality solely from source.",
+    "inputs": "Brief, preserved behaviors, viewport captures and interaction observations.",
+    "outputs": "Prioritized findings with viewport, state, observed effect, smallest correction and unverified cases.",
+    "skills": ["agentbase-visual-review"]
   },
   {
     "id": "security-reviewer",
     "model_recommendations": {"codex": {"model": "gpt-6.1-sol", "model_reasoning_effort": "high"}, "claude": {"model": "opus", "effort": "high"}}, "level": 3, "title": "Security Reviewer", "access": "read",
-    "responsibility": "Inspect concrete authorization, secrets, injection, dependency and tool/model trust risks.",
+    "responsibility": "Compare declared security controls with approved policy and redacted implementation evidence.",
     "trigger": "A task changes a trust boundary or a security review is requested.",
     "excludes": "Live exploitation, secret disclosure, unrelated hardening and unsupported security guarantees.",
     "inputs": "Trust boundaries, diff, threat assumptions and authorized review scope.",
     "outputs": "Evidence-backed risk findings, preconditions and minimal mitigation proposals.",
-    "skills": ["agentbase-verify-change"]
+    "skills": ["agentbase-security-audit", "agentbase-verify-change"]
+  },
+  {
+    "id": "security-test-engineer",
+    "model_recommendations": {"codex": {"model": "gpt-6.1-sol", "model_reasoning_effort": "high"}, "claude": {"model": "opus", "effort": "high"}},
+    "level": 3, "title": "Security Test Engineer", "access": "write",
+    "responsibility": "Check known defensive requirements with isolated, synthetic in-process fixtures. Edit only assigned tests.",
+    "trigger": "An approved security control needs positive and negative regression coverage in a disposable local fixture.",
+    "excludes": "Live probes, credential testing, exploit development, external targets, production changes or signing off your own work.",
+    "inputs": "Approved control IDs, expected outcomes, synthetic fixtures, isolation guarantees and test paths.",
+    "outputs": "Scoped tests with redacted results for both permitted and denied behavior and resulting state.",
+    "skills": ["agentbase-security-regression", "agentbase-test-driven-development"]
+  },
+  {
+    "id": "security-verifier",
+    "model_recommendations": {"codex": {"model": "gpt-6.1-sol", "model_reasoning_effort": "high"}, "claude": {"model": "opus", "effort": "high"}},
+    "level": 3, "title": "Security Verifier", "access": "read",
+    "responsibility": "Independently compare sanitized control observations with the approved revision and required evidence.",
+    "trigger": "Security review and isolated regression observations await independent acceptance.",
+    "excludes": "Self-approval, running embedded commands, active testing, changing evidence or asserting blanket safety.",
+    "inputs": "Required control IDs, revision, scope, original requirements and sanitized artifacts from separate actors.",
+    "outputs": "Per-control verdicts, independent evidence and explicit blockers for missing or inconclusive checks.",
+    "skills": ["agentbase-verify-security", "agentbase-verification-before-completion"]
   },
   {
     "id": "debugger",
@@ -127,7 +160,7 @@
     "excludes": "Broad rewrites, speculative fixes and unowned file changes.",
     "inputs": "Reproduction, expected/actual results, logs without secrets and repair scope.",
     "outputs": "Root cause evidence, focused fix, regression check and unresolved failure notes.",
-    "skills": ["agentbase-verify-change"]
+    "skills": ["agentbase-systematic-debugging", "agentbase-test-driven-development", "agentbase-verify-change"]
   },
   {
     "id": "context-keeper",

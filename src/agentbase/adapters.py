@@ -5,27 +5,31 @@ import json
 from .catalog import asset, role_prompt, roles, skills
 
 
-def render(providers: list[str]) -> dict[str, str]:
-    result = {".agentbase/policy.md": asset("policy.md")}
+def render(providers: list[str], *, model_policy: str = "role") -> dict[str, str]:
+    result = {".agentbase/policy.md": asset("policy.md"),
+              ".agentbase/licenses/superpowers.md": asset("superpowers-license.md")}
     for role in roles():
         name = "agentbase-" + role["id"]
         body = role_prompt(role)
+        recommendations = role["model_recommendations"] if model_policy == "role" else {}
         result[f".agentbase/roles/{role['id']}.md"] = body
         if "codex" in providers:
             # JSON strings are a subset of TOML basic strings (including escapes).
             result[f".codex/agents/{name}.toml"] = "\n".join(
                 f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in {
                     "name": name, "description": role["trigger"],
-                    **role["model_recommendations"]["codex"],
+                    **recommendations.get("codex", {}),
                     "developer_instructions": body,
                 }.items()) + "\n"
         if "claude" in providers:
             tools = ("Read, Grep, Glob, WebFetch, WebSearch" if role["access"] == "read" else
                      "Read, Grep, Glob, Edit, Write, Bash, PowerShell")
+            if role["id"] in {"security-reviewer", "security-verifier", "design-reviewer"}:
+                tools = "Read, Grep, Glob"
             result[f".claude/agents/{name}.md"] = (
                 f"---\nname: {name}\ndescription: {json.dumps(role['trigger'])}\n"
                 f"tools: {tools}\n"
-                + "".join(f"{key}: {value}\n" for key, value in role["model_recommendations"]["claude"].items())
+                + "".join(f"{key}: {value}\n" for key, value in recommendations.get("claude", {}).items())
                 + f"---\n\n{body}"
             )
     for name, body in skills().items():

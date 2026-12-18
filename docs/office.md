@@ -1,0 +1,184 @@
+# AgentBase Office
+
+[Türkçe](office.tr.md)
+
+Office is an optional pixel workspace for Codex and Claude Code activity.
+It cannot launch, stop or assign agents.
+
+## One office across local projects
+
+```sh
+agentbase office --all-projects --session-names
+```
+
+Open [Office](http://127.0.0.1:8765/) once. The sidebar groups sessions by
+project and provider. Search by project, session or agent. Select a session
+to inspect its primary worker and children, including finished workers.
+**Tümü** clears the filter. On small screens use the top-left panel button.
+Desk arrows and the worker strip reach larger teams. **Hareketler** opens
+the activity drawer and **Uzmanlar** opens the searchable role catalog.
+
+Office checks up to 200 recent candidates per provider in the last 24 hours.
+An open Codex turn or recent Claude Code event with no observed end counts as
+activity until five minutes of silence. A worker may be waiting for approval.
+Provider formats can change. A missing source does not disable the other.
+
+Office uses the local Codex state index and up to 8 MiB from the end of each
+session file, plus up to 512 KiB from each Claude Code log under its projects
+directory. Parent sessions determine project ownership. Known `.workspace`
+and `.claude/worktrees` subdirectories collapse into their containing project.
+`--session-names` exposes saved display names on the local port. Unknown or
+suspicious names fall back to time labels. Screening cannot identify every secret.
+Messages never supply titles. Raw identifiers and full paths are excluded.
+
+Use `--current-codex` alone to monitor one conversation. Combining it with
+`--all-projects` adds the launch conversation's waiting primary, explicitly linked
+task labels and file names. The independent user launcher omits that flag.
+
+## Open the room
+
+With AgentBase installed, start the server at the project root.
+
+```sh
+agentbase office
+```
+
+Visit the printed URL, normally [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
+From another directory use `agentbase --project "PROJECT_PATH" office --port 8766`.
+Use `--port 0` to have the operating system choose an available port.
+Keep the terminal open.
+
+Select a desk or worker for details. **Uzmanlar** previews roles and skills.
+**Hareketi durdur** pauses animation only. Updates arrive about every two seconds.
+
+A new start returns a worker to a desk.
+
+## Observe the current Codex session
+
+Optionally run this **from the main Codex session** with `CODEX_THREAD_ID`
+available and the project root matching the session's working directory.
+
+```sh
+agentbase office --current-codex
+```
+
+**Bu oturum · Codex** is the only view in this mode. The server limits
+activity to turn metadata and explicitly linked signals and file labels for
+the launching thread and its same-project descendants, up to 200 entries.
+For project notifications, hook groups or the task plan, restart with plain
+`agentbase office` or run it separately on another port.
+
+A turn start marks work in progress, including
+possible tool or approval waits. At turn completion the primary session waits
+for the next message and a subagent leaves its desk. Aborted turns and
+archived threads appear stopped. A recalled subagent returns when a new
+turn start is observed. To follow a different root, restart Office from it.
+
+For a short assignment label, run this **inside the worker's own Codex turn**.
+
+```sh
+agentbase office signal --provider codex --this-thread --id ui-1 --role Frontend --state working --task "Check keyboard access" --file src/menu.tsx
+```
+
+`--this-thread` binds the signal to the caller. A `working` label sent during
+the open turn can describe it without changing its observed state. Resend the
+label on recall. File names in this view come from manual reports.
+
+This mode depends on private Codex formats. It opens `state_5.sqlite` under
+`CODEX_HOME` (default `~/.codex`) read-only and scans up to the last 8 MiB of
+each matching session file locally for event markers. Session text never
+enters the dashboard or Office log. Missing markers, incompatible formats or
+unavailable data can yield unknown state. Claude Code supports automatic
+monitoring through hooks only.
+
+## Send your first signal
+
+Use a second terminal at the same project root. Manual signals work without
+`agentbase init`. The first signal creates `.agentbase/office.json`.
+
+```sh
+agentbase office signal --provider codex --id ui-1 --role "Frontend" --state working --task "Check mobile menu keyboard access"
+agentbase office signal --provider codex --id ui-1 --role "Frontend" --state done --task "Keyboard check complete"
+```
+
+Send each command when the corresponding state applies. For Claude Code use
+`--provider claude`. You can report the primary session under its own ID.
+The latest signal wins per provider, source, optional thread and ID. Give each worker a
+distinct ID of up to 64 letters, digits, dots, underscores or hyphens.
+Roles allow 64 characters and task labels allow 160. Optionally add
+`--file src/menu.tsx` to report the current file under **Dosyalar** (files).
+
+| State | Meaning |
+|---|---|
+| `working` | Work was reported. After five minutes without an update the signal is marked stale. |
+| `review` | The result is under review. |
+| `blocked` | An obstacle prevents progress. |
+| `idle` | The worker is waiting. |
+| `done` | The sender reported completion. |
+| `stopped` | A stop event was reported. |
+
+## Opt into automatic subagent notifications
+
+Initialize the project with `agentbase init` or send a manual signal first.
+These two commands only print proposed settings.
+
+```sh
+agentbase office hooks --provider codex
+agentbase office hooks --provider claude
+```
+
+Add `--with-edits` to print an optional `PostToolUse` handler for project-relative
+source paths in Codex `apply_patch` or Claude Code `Edit` and `Write` events.
+Only recognized paths are retained. Hidden directories, common secret paths and
+unsupported extensions are excluded. Leave it off if file names are sensitive.
+Events without both agent and session IDs display **Kimlik yok** (unknown).
+A tool event does not establish that an edit succeeded. Shell and external
+editor activity are outside this integration.
+
+1. Review the snippet for your provider. Verify the hook environment can
+   resolve a trusted `agentbase` executable. If the working directory can vary,
+   insert `--project "PROJECT_PATH"` between `agentbase` and `office` in all
+   event commands. Escape quotes and backslashes inside JSON strings.
+2. For [Codex hooks](https://learn.chatgpt.com/docs/hooks), merge the Codex
+   snippet into a trusted project's `.codex/hooks.json`. Review and approve
+   the exact hook definitions you trust in Codex after adding or editing them.
+3. For [Claude Code hooks](https://code.claude.com/docs/en/hooks), use
+   `.claude/settings.local.json` for personal project settings. Administrator
+   policy may restrict custom hooks. Preserve existing settings and handlers
+   for either provider. Avoid duplicate registrations.
+4. In a new session, check the activity feed during authorized subagent work.
+   If no events arrive, verify the project path, executable and host permissions.
+   Manual signals remain available.
+
+When the provider delivers `SubagentStart` and `SubagentStop`,
+`agentbase office hook` records `working` and `stopped` respectively. The hook
+stores the event name and leaves the assignment private. A recalled worker
+needs another start event to reappear. Hooks provide no continuous heartbeat.
+
+Project filters affect the displayed records only. They do not restrict access.
+
+**Bağlı** (connected) indicates that the dashboard can reach its server.
+In project mode **Görev planı** (task plan) shows records from `.agentbase/tasks.json`.
+A claim cannot establish that a session is running. Signals and hooks leave
+the task plan unchanged. A stop event cannot establish success or acceptance.
+
+## Privacy and shutdown
+
+The server binds only to `127.0.0.1` and has no login. Other accounts and
+processes on the same machine may be able to view it. Do not expose or forward
+the port. Office displays the project name and labels. Project mode also shows
+the first 160 characters of each task description. Keep prompts, personal data,
+secrets and command output out of these fields.
+
+The AgentBase hook stores a 12-character digest prefix derived from the
+session and agent IDs. It discards the raw IDs, prompts, transcript paths,
+tool inputs and model replies. It stores no transcripts. Provider logging
+policies are separate. The local file `.agentbase/office.json` retains the
+latest 200 events and current records for up to 200 sessions. The feed shows
+the latest 20 events and up to 20 file reports. Keep the file out of
+version control.
+
+Press **Ctrl+C** in the server terminal to stop Office. Closing the browser
+tab leaves the server running. Hooks can still record events while the
+server is off. To disable automatic recording, remove the AgentBase hooks
+you added from provider settings. Existing local history remains on disk.

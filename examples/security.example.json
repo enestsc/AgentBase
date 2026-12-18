@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "scope": "Synthetic training fixture for an in-memory preferences store. Replace all observations before using.",
+  "revision": "fixture-1",
+  "actors": {
+    "review": "reviewer-1",
+    "regression": "tester-1",
+    "verification": "verifier-1"
+  },
+  "controls": [
+    {
+      "id": "PREFS-01",
+      "requirement": "A synthetic read-only user can read preferences but cannot change them.",
+      "review": {
+        "status": "inconclusive",
+        "evidence": "Example only. No approved policy or review artifact supplied."
+      },
+      "regression": {
+        "status": "inconclusive",
+        "evidence": "Example only. In-memory read, denied update and unchanged state have not been exercised."
+      },
+      "verification": {
+        "status": "inconclusive",
+        "evidence": "Example only. Independent comparison against the fixture is pending."
+      }
+    }
+  ]
+}

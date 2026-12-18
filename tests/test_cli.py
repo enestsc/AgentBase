@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -53,6 +54,57 @@ class CliTests(unittest.TestCase):
         code, data, _ = self.run_json("skills")
         self.assertEqual(code, 0)
         self.assertTrue(data["skills"])
+
+    def test_host_model_policy_can_be_previewed_and_reversed_on_legacy_projects(self):
+        self.run_cli("init")
+        config = self.root / ".agentbase/config.json"
+        legacy = json.loads(config.read_bytes())
+        del legacy["model_policy"]
+        config.write_text(json.dumps(legacy), encoding="utf-8")
+        codex = self.root / ".codex/agents/agentbase-architect.toml"
+        claude = self.root / ".claude/agents/agentbase-architect.md"
+        original = (config.read_bytes(), codex.read_bytes(), claude.read_bytes())
+        self.assertEqual(self.run_json("doctor")[1]["model_policy"], "role")
+        args = ("update", "--model-policy", "host")
+        self.assertTrue(self.run_json(*args, "--dry-run")[1]["changes"])
+        self.assertEqual(original, (config.read_bytes(), codex.read_bytes(), claude.read_bytes()))
+        self.assertEqual(self.run_cli(*args)[0], 0)
+        self.assertEqual(self.run_json("doctor")[1]["model_policy"], "host")
+        native = tomllib.loads(codex.read_text(encoding="utf-8"))
+        self.assertFalse({"model", "model_reasoning_effort"} & native.keys())
+        header, body = claude.read_text(encoding="utf-8").split("---\n", 2)[1:]
+        self.assertNotIn("\nmodel:", header)
+        self.assertNotIn("\neffort:", header)
+        self.assertEqual(native["developer_instructions"], body.lstrip())
+        self.assertEqual(self.run_json("update")[1]["changes"], [])
+        self.assertEqual(self.run_cli("update", "--model-policy", "role")[0], 0)
+        self.assertEqual(original[1:], (codex.read_bytes(), claude.read_bytes()))
+
+    def test_model_policy_preserves_local_changes_on_conflict(self):
+        self.run_cli("init", "--provider", "claude", "--model-policy", "host")
+        self.assertEqual(self.run_json("doctor")[1]["model_policy"], "host")
+        adapter = self.root / ".claude/agents/agentbase-architect.md"
+        adapter.write_bytes(b"local")
+        code, _, err = self.run_cli("update", "--model-policy", "role")
+        self.assertEqual(code, 2)
+        self.assertIn("Local managed edit", err)
+        self.assertEqual(adapter.read_bytes(), b"local")
+        self.assertEqual(self.run_json("doctor")[1]["model_policy"], "host")
+
+    def test_task_brief_start_and_archive_cli(self):
+        self.run_cli("init")
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        self.run_cli("tasks", "import", "--file", str(examples / "tasks.example.json"))
+        self.assertEqual(self.run_json("tasks", "ready", "--explain")[1]["ready"], ["api-design"])
+        self.assertEqual(self.run_json("tasks", "brief", "api-design")[1]["task"]["status"], "pending")
+        (self.root / "README.md").write_bytes(b"contract")
+        code, data, _ = self.run_json("tasks", "start", "api-design", "--context", "README.md")
+        self.assertEqual(code, 0)
+        self.assertEqual(data["context"]["files"][0]["text"], "contract")
+        self.assertEqual(self.run_json("tasks", "show", "--id", "api-design")[1]["status"], "running")
+        self.assertEqual(self.run_cli("tasks", "show", "--id", "missing")[0], 2)
+        self.assertEqual(self.run_cli("tasks", "archive", "--dry-run")[0], 2)
+        self.assertEqual(self.run_cli("tasks", "start", "api-impl")[0], 2)
 
     def test_configure_safe_parallel_persists(self):
         self.run_cli("init")

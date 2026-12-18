@@ -1,6 +1,21 @@
 # Yol haritası ve ilerleme
 
-Son güncelleme: 2026-11-10 · Dal: `chore/p1-hygiene` · Sürüm: 0.1.0 (Alpha)
+Son güncelleme 2026-12-18 · Son sürüm 0.1.0 (Alpha)
+
+## Yayın bekleyen geliştirmeler
+
+- İsteğe bağlı canlı piksel ofis, Codex ve Claude Code alt ajan olayları, görevlerden bağımsız durum bildirimleri.
+- Ana oturumun kullanabileceği üç plan şablonu, 19 uzman rolü ve 21 yerleşik beceri.
+- Proje ve sağlayıcı altında adlandırılmış oturumlar, bağlı ajanlar ve tek ekranda açılır proje paneli.
+- Kullanıcı kurulumunda 15 özgün Superpowers becerisi dahil 23 isteğe bağlı beceri.
+- Bağımsız görsel değerlendirme, izole savunma testleri ve güvenlik kanıtı denetimi.
+- Superpowers v7.1.0 kaynaklı üç uyarlama. MIT lisansı paket ve kurulumla dağıtılır.
+- Codex ve Claude Code için görev özeti, tek adımda görev üstlenme ve kapsam denetimli dosya ekleme.
+- Bağımlılık zinciri uzunluğuna göre görev önerileri, bekleme nedenleri ve oturum devrinde açık işlere öncelik.
+- Sağlayıcıya model seçimini bırakabilen `host` ayarı ve eski kurulumlar için `role` varsayılanı.
+- Tamamlanmış planı devir ve kanıtlarıyla arşivleme. Yeni görevlerin eski kanıtlarla tamamlanmasını önleyen kontroller.
+- [Türkçe](docs/workflow.tr.md) ve [İngilizce](docs/workflow.md) kullanım rehberleri.
+- Kurulu wheel paketini üç sağlayıcı seçimiyle çevrimdışı sınayan `scripts/check_wheel.py`.
 
 ## Tamamlananlar
 
@@ -21,12 +36,12 @@ bağımlılık kurulmadı. Katalog/üretim/yükseltme kontrolleri unittest ile y
 
 | # | İş | Durum | Not |
 |---|---|---|---|
-| 1 | Dalı GitHub'a gönderip PR aç | ✅ Tamamlandı | Kullanıcı onayıyla dal gönderildi; [PR #1](https://github.com/enestsc/AgentBase/pull/1) açıldı (hedef main); birleştirme kullanıcıda; Linux/macOS CI sonucu henüz doğrulanmadı |
+| 1 | Dalı GitHub'a gönderip PR aç | ✅ Tamamlandı | [PR #1](https://github.com/enestsc/AgentBase/pull/1) main dalına birleştirildi |
 | 2 | PyPI trusted publisher tanımla, `v*` etiketi at | ⏳ Bekliyor | Hesap işlemi kullanıcıda; tanımlanana kadar publish işi çalışmaz |
 | 3 | Başlatılmamış projede anlaşılır hata | ✅ Tamamlandı | Dört komut grubunda init yönlendirmesi ve yan etkisizlik testi; harici plan doğrulaması bağımsız |
 | 4 | Symlink testini Linux/macOS CI'da doğrula | ⏳ CI'a bağlı | Windows'ta atlanıyor |
 | 5 | Yavaş testleri bul ve hızlandır | 💤 Düşük öncelik | Süit 8–27 sn arasında değişiyor |
-| 6 | `docs/` altında baştan sona kullanım rehberi (TR/EN) | 💤 Düşük öncelik | README yalnızca komutları anlatıyor |
+| 6 | `docs/` altında baştan sona kullanım rehberi (TR/EN) | ✅ Tamamlandı | İlk kurulumdan arşivlemeye kadar örnek plan |
 | 7 | Gerçek bir projede Codex/Claude Code ile uçtan uca deneme | ⏳ Doğrulanmadı | Araç mantığı test edildi; ajanların gerçekten rol seçimi yapması denenmedi |
 
 ## Yeni öneriler (2026-11-10, video notları + kod incelemesi)

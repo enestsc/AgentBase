@@ -47,4 +47,4 @@ agentbase = "agentbase.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agentbase = ["assets/*.md", "assets/*.json", "assets/skills/*/*.md"]
+agentbase = ["assets/*.md", "assets/*.json", "assets/*.html", "assets/*.css", "assets/*.js", "assets/skills/*/*.md"]

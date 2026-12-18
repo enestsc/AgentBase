@@ -31,7 +31,10 @@ agentbase tasks transition TASK_ID completed --evidence "gözlenen kontrol ve so
 `review` için geçerli devir gerekir. `completed`, kaydedilmiş devri kullanır;
 yenisini `--handoff-file` ile vermek de mümkündür. Tamamlanmada en az bir passed
 gözlemi, hiç failed kontrol/çözülmemiş failure olmaması ve ayrıca verification
-kanıtı gerekir. Kabul kriterlerini değerlendirmek hâlâ Orchestrator'ın işidir;
+kanıtı gerekir. `completed` geçişinde yeni `--evidence` zorunludur. Önceki
+aşamalara eklenmiş kanıt bu adımın yerini tutmaz. İçe aktarılacak görevler
+`verification: []` ve `blocking_reason: ""` ile başlar.
+Kabul kriterlerini değerlendirmek hâlâ Orchestrator'ın işidir;
 not-run olarak kalan kontroller otomatik başarılı sayılmaz.
 
 Devir `tasks.json` içindeki ilgili görevin isteğe bağlı `handoff` alanında,
