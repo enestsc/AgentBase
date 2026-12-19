@@ -50,7 +50,9 @@ olarak görünür. Komutlar, araç girdileri, çıktılar ve sohbet içeriği il
 bilgisi yoksa yalnızca durum gösterilir.
 
 **Beceriler → Canlı** seçili ajanın son beş dakikadaki beceri çağrılarını,
-okuma isteklerini ve açık bildirimlerini ayırır. Yalnız bilinen katalog
+başarılı dosya okumalarını, okuma isteklerini ve açık bildirimlerini ayırır.
+Masaüstünde Codex ana ve alt ajanlarının okuma olayları otomatik eşleşir.
+Yalnız bilinen katalog
 adları eşleştirilir. Tüketim tablosu seçili görünümle sınırlıdır.
 [Beceri sinyalleri, güvenlik incelemesi ve ölçümlerin sınırları](insights.tr.md).
 

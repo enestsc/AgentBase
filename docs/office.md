@@ -46,8 +46,11 @@ uses only the latest valid message when it contains tool metadata.
 
 ### Skills and usage
 
-**Beceriler → Canlı** distinguishes reported skill invocations, requests to
-read a known SKILL.md and explicit Codex thread reports. Only exact catalog
+**Beceriler → Canlı** distinguishes reported skill invocations, completed reads,
+requests to read a known SKILL.md and explicit Codex thread reports. Desktop
+CommandExecution events require a matching thread and open turn, a recognized
+direct read and a successful exit. A completed read cannot prove that the
+instructions were followed. No manual reporting is needed. Only exact catalog
 names from recognized event fields and simple single-file reads are eligible.
 The office shows signals for up to five minutes within an active turn. Absence
 of a signal does not prove a skill was unused. The optional command

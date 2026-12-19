@@ -48,6 +48,7 @@ def _codex(db, home, cwd, session, title, suffix, role, working, at, *, long_tur
     path = home / "sessions" / f"rollout-{tid}.jsonl"
     rows = [{"timestamp": _stamp(at - 10), "type": "event_msg", "payload": {"type": "task_started"}}]
     if working:
+        rows[0]["payload"]["turn_id"] = "fixture-" + tid
         if long_turn:
             rows[0]["timestamp"] = _stamp(at - 900)
             rows.extend([{"timestamp": _stamp(at - 350), "type": "response_item",
@@ -60,6 +61,12 @@ def _codex(db, home, cwd, session, title, suffix, role, working, at, *, long_tur
             rows.append({"timestamp": _stamp(at - 1), "type": "response_item",
                          "payload": {"type": "function_call", "name": "read_file",
                                      "arguments": '{"path":".agents/skills/hallmark/SKILL.md"}'}})
+        if not suffix:
+            rows.append({"timestamp": _stamp(at - 1), "ordinal": 3, "type": "event_msg", "payload": {
+                "type": "item_completed", "thread_id": tid, "turn_id": "fixture-" + tid, "item": {
+                    "type": "CommandExecution", "status": "completed", "exit_code": 0,
+                    "command": ["pwsh.exe", "-Command",
+                                'Get-Content -LiteralPath "$HOME/.agents/skills/agentbase-explain-project/SKILL.md" -Raw']}}})
         rows.append({"timestamp": _stamp(at), "type": "response_item",
                      "payload": {"type": "function_call", "name": tool}})
     else:

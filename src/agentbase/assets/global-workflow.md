@@ -16,6 +16,6 @@ For a defensive change review, use `agentbase security review --base HEAD` on th
 
 Delegate independent scoped work to an appropriate installed specialist when useful and permitted. If the project forbids delegation or additional permission is required, perform the relevant work in the main session. Never claim independent review without a reviewer.
 
-For a managed live office, when Codex does not emit a native skill event, report only skills actually loaded with `agentbase office skill NAME [NAME ...]` once per group in the matching Codex thread with its own CODEX_THREAD_ID. Skip if unavailable, the thread identity is uncertain or the project restricts local reporting. Claude uses native Skill events. Never create an extra session for display.
+For a managed live office, each agent's skill activity is observed automatically. When a skill needs loading, use the native Skill tool or a direct, standalone read of its SKILL.md in the agent's own thread (PowerShell Get-Content -LiteralPath with -Raw, or cat). Do not read files solely for display or send manual office skill reports unless the user requests a manual report. Never create an extra session for display.
 
 Use the global agentbase CLI. In initialized projects follow .agentbase/policy.md, .agentbase/config.json and applicable task and memory rules. Keep project data local. In other projects use available skills directly. Do not initialize projects, install hooks, enable models, or change project state merely to use this workflow.

@@ -76,6 +76,84 @@ def codex_skill(payload):
     return _tool("codex", name, args)
 
 
+_ARG = re.compile(r"""'([^'\r\n]+)'|"([^"\r\n]+)"|([^\s'",]+)|[ \t]+|,""")
+
+
+def _read_paths(script, powershell):
+    """Static, bounded skill-file reads only. Never evaluate shell or tool output."""
+    if not script or len(script) > 4096 or any(c in script for c in "|;&`\r\n<>(){}"):
+        return []
+    tokens, pos = [], 0
+    while pos < len(script):
+        match = _ARG.match(script, pos)
+        if not match:
+            return []
+        pos = match.end()
+        raw = match[0]
+        if raw.isspace():
+            continue
+        if not match[1] and not match[2] and raw.startswith("-"):
+            raw = raw.lower()
+        tokens.append((raw, match[1] or match[2] or raw))
+    if not tokens or len(tokens) > 32:
+        return []
+    tool = tokens.pop(0)[0].lower()
+    if tool not in (("get-content", "cat") if powershell else ("cat",)):
+        return []
+    if not powershell and tokens and tokens[0][0] == "--":
+        tokens.pop(0)
+    names = []
+    pending = False
+    while tokens:
+        raw, value = tokens.pop(0)
+        if powershell and raw in ("-literalpath", "-path", "-raw", "-encoding"):
+            if pending or (names and raw in ("-literalpath", "-path")):
+                return []
+            if raw == "-encoding" and (not tokens or tokens.pop(0)[0].lower() not in ("utf8", "utf-8")):
+                return []
+            continue
+        if raw == "," and powershell and names and not pending:
+            pending = True
+            continue
+        if (names and powershell and not pending) or (raw.startswith("'") and value.startswith("$")):
+            return []
+        if value.startswith("~") and raw != value or not powershell and value.startswith("$env:"):
+            return []
+        name = _read_name("codex", value)
+        if not name:
+            return []
+        names.append(name)
+        pending = False
+    return [] if pending else names
+
+
+def completed_reads(payload, thread):
+    """Codex Desktop reports the actual shell argv separately from functions.exec."""
+    if payload.get("type") != "item_completed" or payload.get("thread_id") != thread:
+        return []
+    item = payload.get("item")
+    if (not isinstance(item, dict) or item.get("type") != "CommandExecution"
+            or item.get("status") != "completed" or type(item.get("exit_code")) is not int
+            or item["exit_code"] != 0):
+        return []
+    command = item.get("command")
+    if (not isinstance(command, list) or not 2 <= len(command) <= 5
+            or not all(isinstance(arg, str) and 0 < len(arg) <= 4096 for arg in command)):
+        return []
+    executable = command[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+    options = [arg.lower() for arg in command[1:-1]]
+    if executable in ("pwsh", "pwsh.exe", "powershell", "powershell.exe"):
+        if (options and options[-1] in ("-command", "-c")
+                and all(opt in ("-noprofile", "-noninteractive") for opt in options[:-1])):
+            return _read_paths(command[-1], True)
+    elif executable in ("bash", "sh", "zsh") and command[1:-1] in (["-lc"], ["-c"]):
+        return _read_paths(command[-1], False)
+    elif executable == "cat":
+        return [name] if (len(command) == 2 or command[1:-1] == ["--"]) and (
+            name := _read_name("codex", command[-1])) else []
+    return []
+
+
 def _count(value):
     return type(value) is int and 0 <= value <= _MAX
 

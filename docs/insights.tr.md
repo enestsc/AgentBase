@@ -9,6 +9,7 @@ Yönetilen kullanıcı kurulumu, **Güvenlik** ve **Kaynaklar** işlemlerini de 
 | Gösterge | Anlamı |
 | --- | --- |
 | Çağrıldı | Sağlayıcı, katalogdaki bir beceriyi çağırdığını bildirdi. |
+| Dosya okundu | Codex masaüstü, bu ajanın açık turunda bilinen bir SKILL.md okuma komutunun başarıyla tamamlandığını kaydetti. Talimatların uygulanması ayrıca doğrulanır. |
 | Okuma isteği | Bilinen bir SKILL.md için tek dosyalık bir okuma isteği gözlendi. Okumanın başarılı olduğu veya talimatın uygulandığı kesinleşmez. |
 | Ajan bildirdi | Codex ajanı, kendi turunda yüklediği beceriyi açıkça bildirdi. |
 | Rol önerisi | Rol tanımındaki öneri. Kullanım sayılmaz. |
@@ -20,7 +21,12 @@ Codex için tanınan beceri ve dosya olayları ile sınırlı tek dosya komutlar
 Sohbet metninden beceri tahmini yapılmaz. Özel kayıt biçimleri değişebilir.
 Sinyal yoksa hangi becerinin kullanıldığını bilemeyiz.
 
-Yönetilen ofiste Codex, gerçekten yüklediği beceriyi kendi CODEX_THREAD_ID değeri
+Ana ajan ve alt ajanlar kendi oturum ve tur kimlikleriyle izlenir. Normal kullanımda
+bildirim komutu gerekmez. Masaüstünde doğrudan PowerShell Get-Content ve kabukta
+cat okumaları desteklenir. Çıkış kodu sıfır olmayan işlemler, karma komutlar ve
+tanınmayan yollar başarılı okuma sayılmaz. Kısa bir tur kapandığında sinyal de kaybolur.
+
+Yalnız elle bildirim istendiğinde Codex, gerçekten yüklediği beceriyi kendi CODEX_THREAD_ID değeri
 varken `agentbase office skill agentbase-visual-review` gibi bildirebilir.
 Bu komut ajan oluşturmaz ve durumu çalışıyor olarak değiştirmez.
 `~/.agentbase-updates/skill-signals.json` en fazla 256 bildirim tutar.

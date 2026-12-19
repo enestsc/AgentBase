@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Codex masaüstünde ana ve alt ajanların başarılı beceri dosyası okumaları artık oturum ve tur kimliğiyle otomatik eşleşiyor.
+
 ### Added
 - Canlı ofiste ajan bazında beceri sinyalleri, sağlayıcının bildirdiği token ve maliyet değerleri.
 - İki sağlayıcı için 23 ek becerinin yedekli seçim ayarı, yerel görev önerileri ve isteğe bağlı GitHub karşılaştırması.

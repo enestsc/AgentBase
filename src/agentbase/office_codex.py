@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .fs import AgentBaseError, confined, digest
-from .office_metrics import attach, codex_skill, codex_usage
+from .office_metrics import attach, codex_skill, codex_usage, completed_reads
 
 # Private formats can change. Only recognize complete records with known envelope prefixes.
 _HEADER = rb'^\{"timestamp":"([\dT:.Z+-]{16,40})",(?:"ordinal":\d+,)?"type":"'
@@ -23,6 +23,7 @@ _EVENT = re.compile(_HEADER, re.M)
 _CALL = re.compile(_HEADER + rb'response_item","payload":\{"type":"(?:function_call|custom_tool_call|web_search_call)"', re.M)
 _COUNT = re.compile(_HEADER + rb'(?:token_usage_record"|event_msg","payload":\{"type":"token_count")')
 _SKILL = re.compile(_HEADER + rb'event_msg","payload":\{"type":"(?:skill_invoked|skill_used)"')
+_COMPLETED = re.compile(_HEADER + rb'event_msg","payload":\{"type":"item_completed"')
 _TOOLS = {
     "apply_patch": "edit", "exec_command": "terminal", "shell_command": "terminal", "shell": "terminal",
     "spawn_agent": "delegate", "send_input": "coordinate", "wait_agent": "wait", "wait_for_agent": "wait",
@@ -76,7 +77,7 @@ def _payload(data, match, thread):
         if not isinstance(payload, dict):
             return None
         if record["type"] == "token_usage_record" or payload.get("type") in (
-            "skill_invoked", "skill_used", "token_count", "function_call", "custom_tool_call"
+            "skill_invoked", "skill_used", "token_count", "function_call", "custom_tool_call", "item_completed"
         ):
             if payload.get("thread_id", thread) != thread:
                 return None
@@ -142,12 +143,20 @@ def _records(stream, start, size):
         right = left
 
 
-def _scan(stream, start, size, previous, anchor, thread):
+def _turn_key(payload):
+    value = payload.get("turn_id")
+    return digest(value) if isinstance(value, str) and 0 < len(value) <= 128 and value.isascii() else None
+
+
+def _scan(stream, start, size, previous, anchor, thread, turn_key):
     turns, observed, activity, previous_skills, usage = previous
     skills = {}
     recent = []
     boundary = start
     found_call = found_usage = False
+    # The turn marker comes after its events in this reverse scan. Defer only
+    # reduced catalog data, and keep no raw paths, commands, output or IDs.
+    reads = {}
     for offset, end, data in _records(stream, start, size):
         if boundary == start:
             boundary = end
@@ -163,7 +172,10 @@ def _scan(stream, start, size, previous, anchor, thread):
             payload = _payload(data, marker, thread)
             if not payload or payload.get("type") != marker[2].decode("ascii"):
                 turns = ()
+                turn_key = None
                 break
+            if not recent:
+                turn_key = _turn_key(payload) if marker[2] == b"task_started" else None
             recent.append((_STATES[marker[2]], _seconds(marker[1])))
             if len(recent) == 4 or size - offset >= _HISTORY:
                 break
@@ -172,6 +184,12 @@ def _scan(stream, start, size, previous, anchor, thread):
             if payload and (totals := codex_usage(payload)):
                 usage = (_seconds(count[1]), totals)
                 found_usage = True
+        elif (not recent and len(data) <= 512 * 1024 and (event := _COMPLETED.match(data))
+              and b'"type":"CommandExecution"' in data[:1024] and b"SKILL.md" in data):
+            payload = _payload(data, event, thread)
+            if payload and (turn := _turn_key(payload)) and (turn in reads or len(reads) < 16):
+                for name in completed_reads(payload, thread):
+                    reads.setdefault(turn, {}).setdefault(name, (_seconds(event[1]), "loaded"))
         elif not recent and (event := _CALL.match(data) or _SKILL.match(data)):
             payload = _payload(data, event, thread) if len(data) <= 512 * 1024 else None
             if event.re == _CALL and not found_call:
@@ -183,11 +201,14 @@ def _scan(stream, start, size, previous, anchor, thread):
         activity = None
     if not recent:
         skills = previous_skills | skills
+    for name, entry in reads.get(turn_key, {}).items():
+        if name not in skills or (entry[0] >= skills[name][0] and skills[name][1] != "invoked"):
+            skills[name] = entry
     turns = (turns + tuple(reversed(recent)))[-4:]
     if not turns or turns[-1][0] != "working":
         activity = None
         skills = {}
-    return boundary, anchor, (turns, max(observed, activity[1] if activity else 0), activity, skills, usage)
+    return boundary, anchor, turn_key, (turns, max(observed, activity[1] if activity else 0), activity, skills, usage)
 
 
 def _guard(stream, end, anchor):
@@ -206,6 +227,7 @@ class _Cursor:
         self.size = self.modified = self.end = 0
         self.guard = None
         self.anchor = None
+        self.turn_key = None
         self.summary = _EMPTY
 
     def read(self, path, size, modified):
@@ -214,12 +236,14 @@ class _Cursor:
                 return self.summary
             with path.open("rb") as stream:
                 if size > self.size and self.end and _guard(stream, self.end, self.anchor) == self.guard:
-                    end, anchor, summary = _scan(stream, self.end, size, self.summary, self.anchor, self.thread)
+                    end, anchor, turn_key, summary = _scan(stream, self.end, size, self.summary, self.anchor,
+                                                           self.thread, self.turn_key)
                 else:
-                    end, anchor, summary = _scan(stream, 0, size, _EMPTY, None, self.thread)
+                    end, anchor, turn_key, summary = _scan(stream, 0, size, _EMPTY, None, self.thread, None)
                 guard = _guard(stream, end, anchor)
             self.size, self.modified = size, modified
             self.anchor = anchor
+            self.turn_key = turn_key
             self.end, self.guard, self.summary = end, guard, summary
             return summary
 

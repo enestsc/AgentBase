@@ -223,6 +223,10 @@ async function check(){
     assert.match(await select("#activeSkill").innerText(),/Okuma isteği/);
     assert.match(await select("#usageSummary").innerText(),/2\.250/);
     await capture("insights-live",12);
+    await select(".meterRow").filter({hasText:"agentbase-explain-project"}).filter({hasText:"Harita görünümü"}).click();
+    assert.match(await select("#activeSkill").innerText(),/Dosya okundu/);
+    assert.doesNotMatch(await select("#activeSkill").innerText(),/Ajan bildirdi|hallmark/);
+    await capture("insights-automatic-read",12);
     await select(".meterRow").filter({hasText:"agentbase-visual-review"}).first().click();
     assert.match(await select("#activeSkill").innerText(),/Çağrıldı/);
     assert.match(await select("#usageSummary").innerText(),/0,0175/);

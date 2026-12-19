@@ -2,7 +2,7 @@
 (() => {
   const dialog=$("insights"),note=$("insightNote"),trail=$("skillTrail");
   const pages=["live","security","design","source"];
-  const signals={invoked:"Çağrıldı",read:"Okuma isteği",reported:"Ajan bildirdi"};
+  const signals={invoked:"Çağrıldı",loaded:"Dosya okundu",read:"Okuma isteği",reported:"Ajan bildirdi"};
   const labels={active:"Otomatik seçim açık",manual:"Yalnız adıyla çağır",mixed:"Karma seçim",blocked:"Kontrol gerekli",missing:"Ek paket yok"};
   const counts=new Intl.NumberFormat("tr-TR"),usd=new Intl.NumberFormat("tr-TR",{style:"currency",currency:"USD",maximumFractionDigits:6});
   const metric=(n,format,partial)=>n==null?"Bildirilmedi":format.format(n)+(partial?" · kısmi":"");
@@ -61,7 +61,7 @@
     }
     list.replaceChildren(next);
     if(current)[...list.children].find(el=>el.dataset.meter===current)?.focus({preventScroll:true});
-    note.textContent="Son 5 dakika · Okuma isteği, becerinin çalıştırıldığını kanıtlamaz. Fiyatı eksik kayıtlara tahmin eklenmez.";
+    note.textContent="Son 5 dakika · Dosya okundu, okuma komutunun başarıyla tamamlandığını gösterir. Talimatların uygulanıp uygulanmadığı ayrıca doğrulanır.";
   }
   function update(a,visible){
     agent=a;groups=visible;

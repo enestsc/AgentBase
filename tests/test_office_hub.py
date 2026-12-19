@@ -64,6 +64,84 @@ class AllProjectsTests(unittest.TestCase):
     def read(self):
         return snapshot(self.home, OfficeHub())
 
+    def _turn(self, name, turn):
+        path = self.codex / f"sessions/rollout-{name}.jsonl"
+        with path.open("ab") as stream:
+            stream.write(line({"timestamp": stamp(NOW), "type": "event_msg",
+                               "payload": {"type": "task_started", "turn_id": turn}}))
+
+    def _execution(self, name, turn, script, *, thread=None, **overrides):
+        item = {"type": "CommandExecution", "command": [r"C:\Tools\pwsh.exe", "-Command", script],
+                "status": "completed", "exit_code": 0, "aggregated_output": "secret-output",
+                "parsed_cmd": [{"type": "unknown", "cmd": "secret"}], **overrides}
+        return line({"timestamp": stamp(NOW), "ordinal": 2, "type": "event_msg", "payload": {
+            "type": "item_completed", "thread_id": thread or name, "turn_id": turn, "item": item}})
+
+    def test_desktop_completed_reads_are_automatic_and_agent_local(self):
+        self.add_codex("Atlas", "main")
+        self.add_codex("Atlas", "helper", parent="main")
+        self._turn("main", "secret-main")
+        self._turn("helper", "secret-helper")
+        path = self.codex / "sessions/rollout-main.jsonl"
+        name = "agentbase-explain-project"
+        command = f"Get-Content -LiteralPath '{Path.home().as_posix()}/.agents/skills/{name}/SKILL.md' -Raw"
+        event = self._execution("main", "secret-main", command)
+        with path.open("ab") as stream:
+            stream.write(event[:-5])
+        self.assertTrue(all("skills" not in row for row in self.read()["agents"]))
+        with path.open("ab") as stream:
+            stream.write(event[-5:] + event)
+        other = self.codex / "sessions/rollout-helper.jsonl"
+        with other.open("ab") as stream:
+            stream.write(self._execution("helper", "secret-helper",
+                                         r'Get-Content -Raw -LiteralPath "$HOME\.agents\skills\hallmark\SKILL.md"'))
+        agents = {a["primary"]: a for a in self.read()["agents"]}
+        self.assertEqual(agents[True].get("skills"), [{"name": name, "source": "loaded", "at": NOW}])
+        self.assertEqual(agents[False].get("skills"), [{"name": "hallmark", "source": "loaded", "at": NOW}])
+        self.assertNotIn("secret", json.dumps(agents))
+        self.assertNotIn("SKILL.md", json.dumps(agents))
+        with path.open("ab") as stream:
+            stream.write(self._execution("main", "secret-main",
+                                         'Get-Content -Encoding UTF8 "$HOME/.agents/skills/animate/SKILL.md",'
+                                         ' "$HOME/.agents/skills/agentbase-office/SKILL.md"'))
+        agent = next(a for a in self.read()["agents"] if a["primary"])
+        self.assertEqual({s["name"] for s in agent["skills"]}, {name, "animate", "agentbase-office"})
+        self._turn("main", "new-turn")
+        with path.open("ab") as stream:
+            stream.write(event)
+        agent = next(a for a in self.read()["agents"] if a["primary"])
+        self.assertNotIn("skills", agent)
+        # A late old completion cannot mask a valid read on a cold scan either.
+        with path.open("ab") as stream:
+            stream.write(self._execution("main", "new-turn", command.replace(name, "animate")))
+            stream.write(event)
+        from agentbase.office_codex import _cursor
+        _cursor.cache_clear()
+        agent = next(a for a in self.read()["agents"] if a["primary"])
+        self.assertEqual([s["name"] for s in agent["skills"]], ["animate"])
+
+    def test_completed_reads_ignore_untrusted_failed_and_unrelated_events(self):
+        self.add_codex("Atlas", "main")
+        self._turn("main", "t")
+        path = self.codex / "sessions/rollout-main.jsonl"
+        cmd = 'Get-Content -Raw "$HOME/.agents/skills/hallmark/SKILL.md"'
+        with path.open("ab") as stream:
+            for changes in ({"exit_code": 1}, {"exit_code": False}, {"status": "failed"},
+                            {"thread": "helper"}, {"type": "AgentMessage"},
+                            {"command": ["other.exe", "-Command", cmd]},
+                            {"command": ["pwsh", "-Command", cmd, "extra"]},
+                            {"command": [None]}, {"command": None},
+                            {"parsed_cmd": [{"type": "read", "path": cmd}], "command": ["echo", cmd]}):
+                stream.write(self._execution("main", "t", cmd, **changes))
+            for text in ("echo " + cmd, "echo example", cmd + " | more", cmd + ";exit 0",
+                         cmd.replace("hallmark", "not-in-catalog"), cmd.replace("$HOME", "../unknown"),
+                         cmd.replace('"', "'"), cmd.replace("hallmark", "../hallmark")):
+                stream.write(self._execution("main", "t", text, aggregated_output=cmd))
+        self.assertNotIn("skills", self.read()["agents"][0])
+        with path.open("ab") as stream:
+            stream.write(self._execution("main", "t", "", command=["/bin/bash", "-lc", 'cat -- ~/.agents/skills/hallmark/SKILL.md']))
+        self.assertEqual(self.read()["agents"][0].get("skills"), [{"name": "hallmark", "source": "loaded", "at": NOW}])
+
     def test_codex_skill_evidence_and_usage_follow_each_worker_across_appends(self):
         self.add_codex("Atlas", "lead", at=NOW-1)
         self.add_codex("Atlas", "worker", parent="lead")
