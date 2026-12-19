@@ -24,6 +24,7 @@ PROVIDERS = ("codex", "claude")
 STATES = ("working", "review", "blocked", "done", "idle", "stopped")
 HOOKS = {"SubagentStart": "working", "SubagentStop": "stopped"}
 ROUTES = {"/": ("office.html", "text/html"), "/office.css": ("office.css", "text/css"),
+          "/favicon.svg": ("favicon.svg", "image/svg+xml"),
           "/office-insights.js": ("office-insights.js", "text/javascript"),
           "/office-design.js": ("office-design.js", "text/javascript"),
           "/office-updates.js": ("office-updates.js", "text/javascript"),
