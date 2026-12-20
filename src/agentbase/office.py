@@ -7,11 +7,12 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import observations
+from . import observations, quota
 from .catalog import asset, roles
 from .context import EXCLUDED_DIRS, TEXT_SUFFIXES, sensitive
 from .fs import AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json, relative
@@ -38,7 +39,11 @@ def register_parser(commands):
     office.add_argument("--current-codex", action="store_true", help="Follow this Codex thread and its workers, including in --all-projects")
     office.add_argument("--all-projects", action="store_true", help="Show recent local Codex and Claude Code projects for this user")
     office.add_argument("--session-names", action="store_true", help="Include local display names in the all-projects dashboard")
+    office.add_argument("--quota", choices=(*PROVIDERS, "both"), help="Pair local subscription feeds")
+    office.add_argument("--refresh-codex", action="store_true", help="Read Codex subscription limits every four minutes")
     sub = office.add_subparsers(dest="action")
+    sub.add_parser("quota-read", help="Read selected Codex limits once over app-server stdio")
+    sub.add_parser("statusline", help="Accept a Claude Code status line on stdin")
     skill = sub.add_parser("skill", help="Report catalog skills actually used in the current host thread")
     skill.add_argument("--provider", choices=("codex",), default="codex")
     skill.add_argument("names", nargs="+")
@@ -265,15 +270,32 @@ def _local_request(headers, port: int) -> bool:
             and headers.get_all("Sec-Fetch-Site") in (None, ["none"], ["same-origin"]))
 
 
-def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None, *, updates=None) -> ThreadingHTTPServer:
+def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None, *, updates=None, feed=None) -> ThreadingHTTPServer:
     if not 0 <= port <= 65535 or not root.is_dir():
         raise AgentBaseError("Use an existing project and a port in 0..65535.")
+
+    feeds = {item.provider: item for item in (feed if isinstance(feed, list) else [feed]) if item}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
         def do_POST(self):
+            target = feeds.get(self.path.removeprefix("/quota/")) if self.path.startswith("/quota/") else None
+            if target:
+                lengths = self.headers.get_all("Content-Length", [])
+                if (not _local_request(self.headers, self.server.server_port)
+                        or "Origin" in self.headers or "Sec-Fetch-Site" in self.headers
+                        or self.headers.get_all("X-AgentBase-Channel") != [target.channel]
+                        or "Transfer-Encoding" in self.headers or len(lengths) != 1
+                        or not re.fullmatch("[1-9][0-9]{0,2}", lengths[0])):
+                    return self.send_error(403)
+                self.connection.settimeout(2)
+                try:
+                    target.receive(json.loads(self.rfile.read(int(lengths[0]))))
+                except (ValueError, OSError, RecursionError):
+                    return self.send_error(400)
+                return self.respond(204, "application/json", b"")
             if updates is None or self.path not in ("/updates/preview", "/updates/apply", "/updates/undo",
                                                     "/updates/projects", "/updates/enroll", "/updates/share",
                                                     "/updates/library", "/updates/sources", "/updates/review",
@@ -300,6 +322,9 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None,
             try:
                 if self.path == "/state":
                     state = snapshot(root, observer)
+                    if feeds and self.headers.get_all("X-AgentBase-Office") == ["1"]:
+                        readings = [item.snapshot(state["at"]) for item in feeds.values()]
+                        state["quota"] = readings[0] if len(readings) == 1 else readings
                     if updates is not None:
                         state["updates"] = True
                         state["build"] = updates.build
@@ -331,6 +356,8 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None,
 
 
 def run(args: argparse.Namespace, root: Path) -> dict:
+    if args.action in ("statusline", "quota-read"):
+        return quota.publish("claude" if args.action == "statusline" else "codex", args.port)
     if args.action == "skill":
         return observations.report(args.provider, args.names, int(time.time()))
     if args.action == "hooks":
@@ -364,10 +391,22 @@ def run(args: argparse.Namespace, root: Path) -> dict:
         raise AgentBaseError("--session-names requires --all-projects.")
     else:
         observer = CodexTree(root) if args.current_codex else None
-    with server(root, args.port, observer) as http:
+    provider = getattr(args, "quota", None)
+    providers = PROVIDERS if provider == "both" else [provider] if provider else []
+    feed = [quota.Feed(name, quota.channel()) for name in providers]
+    refresh = getattr(args, "refresh_codex", False)
+    if refresh and "codex" not in providers:
+        raise AgentBaseError("--refresh-codex requires --quota codex or --quota both.")
+    with server(root, args.port, observer, feed=feed) as http:
+        stop = threading.Event()
+        if refresh:
+            codex_feed = next(item for item in feed if item.provider == "codex")
+            threading.Thread(target=quota.refresh_codex, args=(codex_feed, stop), daemon=True).start()
         print(f"AgentBase Office  http://127.0.0.1:{http.server_port}/  (Ctrl+C to stop)", flush=True)
         try:
             http.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            stop.set()
     return {"stopped": True}

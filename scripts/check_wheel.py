@@ -16,6 +16,16 @@ def cli(root: Path, *args: str) -> dict:
 
 def check_provider(root: Path, provider: str) -> None:
     policy = "host" if provider == "both" else "role"
+    if provider != "both":
+        preview = cli(root, "init", "--standalone", "--provider", provider, "--dry-run",
+                      "--pack", "explainer-video", "--pack", "sbom")
+        paths = {entry["path"] for entry in preview["changes"]}
+        folder, instructions, suffix = ((".agents", "AGENTS.md", "toml") if provider == "codex"
+                                         else (".claude", "CLAUDE.md", "md"))
+        assert preview["dry_run"] and not list(root.iterdir())
+        assert {instructions, ".agentbase/config.json", f".{provider}/agents/agentbase-explainer-video.{suffix}",
+                f"{folder}/skills/agentbase-sbom/SKILL.md", f"{folder}/skills/agentbase-explainer-video/SKILL.md"} <= paths
+        assert not any("agentbase-secret-audit" in path for path in paths)
     cli(root, "init", "--provider", provider, "--model-policy", policy)
     report = cli(root, "doctor")
     assert report["ok"] and not report["warnings"] and report["model_policy"] == policy, report

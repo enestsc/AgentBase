@@ -838,11 +838,47 @@ $("cat").onclick=()=>{
 };
 let frame=0,day=false;
 setInterval(()=>{if(online&&!paused&&!document.hidden)room(++frame)},140);
+const quotaText={
+  screen:"Claude Pro",manual:"Ekran ölçümü",historical:"Eski ekran ölçümü",title:"Kalan",five_hour:"5 saat",seven_day:"Hafta",reset:"Yenilenme",at:"Son ölçüm",
+  missing:"Veri yok",partial:"Eksik veri",stale:"Ölçüm eski",offline:"Çevrimdışı",loading:"Ölçülüyor"
+};
+function renderQuota(input,offline=false){
+  const items=input?[input].flat():[];
+  const card=$("quota");
+  const signature=JSON.stringify([items,offline]);
+  if(signature===renderQuota.last)return;
+  renderQuota.last=signature;
+  card.hidden=!items.length;
+  card.replaceChildren(...items.map(item=>quotaGroup(offline?{provider:item.provider,state:"offline",windows:{}}:item)));
+}
+function quotaGroup(q){
+  const group=element("div","","quotaGroup");
+  const stamp=t=>new Date(t*1000).toLocaleString(document.documentElement.lang,
+    {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const title=element("div","","line");
+  const screen=q.source==="screen";
+  const label=screen?quotaText.screen:q.provider==="codex"?"Codex":"Claude Code";
+  title.append(element("strong",label),element("small",quotaText.title+" / "+quotaText.reset));
+  if(screen)group.classList.add("observed");
+  const rows=[title];
+  for(const key of ["five_hour","seven_day"]){
+    const w=q.windows[key],row=element("div","","line");
+    row.append(element("span",quotaText[key]),element("b",w?(w.remaining/100).toLocaleString(document.documentElement.lang,{style:"percent",maximumFractionDigits:2}):"—"),
+      element("small",w?stamp(w.reset):"—"));
+    row.lastChild.title=quotaText.reset;
+    rows.push(row);
+  }
+  const footer=screen?[q.state==="stale"?quotaText.historical:quotaText.manual,stamp(q.at)].join(" · "):
+    [quotaText[q.state],q.at&&quotaText.at+" "+stamp(q.at)].filter(Boolean).join(" · ");
+  rows.push(element("small",footer));
+  group.append(...rows);return group;
+}
 async function poll(){
   try{
-    const res=await fetch("/state",{cache:"no-store",signal:AbortSignal.timeout(4500)});
+    const res=await fetch("/state",{headers:{"X-AgentBase-Office":"1"},cache:"no-store",signal:AbortSignal.timeout(4500)});
     if(!res.ok)throw Error();
     const next=await res.json();
+    renderQuota(next.quota);
     $("showUpdates").hidden=!next.updates;
     const change=JSON.stringify([next.agents,next.claims,next.events,next.edits,next.roles,next.native,next.hub,next.combined]);
     const update=signature!==change||!online;
@@ -853,6 +889,7 @@ async function poll(){
     $("clock").textContent=time(data.at);
     if(update)render();
   }catch{
+    if(data?.quota)renderQuota(data.quota,true);
     if(online||$("connection").textContent!=="Bağlantı kesildi"){
       online=false;$("connection").textContent="Bağlantı kesildi";$("connection").className="";
       render();

@@ -377,3 +377,10 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 }
 @media(max-height:450px){#insights[open]{padding:6px 14px;gap:5px}#insightNote{max-height:16dvh;overflow:auto;padding:1px 0}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+#quota{padding:10px 12px;background:var(--raised);border-radius:10px;font-size:13px;font-variant-numeric:tabular-nums;max-height:min(46vh,calc(100dvh - 265px));overflow:auto}
+#quota .line{justify-content:space-between;gap:5px;flex-wrap:wrap;margin-bottom:5px}
+#quota span{width:48px}
+#quota b{color:var(--mint);margin-right:auto}
+#quota small{font-size:12px;color:var(--sub)}
+.quotaGroup+.quotaGroup{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+#quota .observed b,#quota .observed>small{color:var(--gold)}

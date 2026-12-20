@@ -8,7 +8,7 @@ from graphlib import CycleError, TopologicalSorter
 from itertools import combinations
 from pathlib import Path
 
-from .catalog import roles
+from .catalog import explainer, roles
 from .config import DEFAULT, limits, load_config
 from .fs import MAX_JSON_BYTES, AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json, relative
 from .security import acceptance
@@ -112,7 +112,7 @@ def _validate_graph(value: dict, config: dict | None) -> dict[str, int]:
     tasks = value["tasks"]
     if len(tasks) > 1000:
         raise AgentBaseError("Task plan exceeds 1000 tasks; archive a completed milestone first.")
-    role_map = {r["id"]: r for r in roles()}
+    role_map = {r["id"]: r for r in roles() + [explainer()]}
     by_id = {}
     for task in tasks:
         if not isinstance(task, dict) or set(task) not in (TASK_FIELDS, TASK_FIELDS | {"handoff"}):

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .adapters import instruction_bodies, render
+from .catalog import PACKS
 from .config import DEFAULT, load_config, validate_config
 from .fs import AgentBaseError, batch_write, confined, digest, json_text, project_lock, read_json
 from .integrity import verify
@@ -77,7 +78,11 @@ def verify_global(home: Path, providers: list[str]):
         raise AgentBaseError("Global files missing or edited. Verify the global installation before sharing.")
 
 
-def prepare(root: Path, *, update: bool, providers: list[str] | None = None, shared: bool = False,
+def selected_packs(files):
+    return [pack for pack in PACKS if any(path.endswith(f"/skills/agentbase-{pack}/SKILL.md") for path in files)]
+
+
+def prepare(root: Path, *, update: bool, packs=None, providers: list[str] | None = None, shared: bool = False,
             model_policy: str | None = None, before: dict | None = None) -> dict[str, str | None]:
     manifest_exists = confined(root, MANIFEST).exists()
     if update != manifest_exists:
@@ -95,7 +100,11 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None, sha
     change_policy = model_policy is not None and model_policy != config["model_policy"]
     if change_policy:
         config = validate_config(config | {"model_policy": model_policy})
-    generated = render(config["providers"], model_policy=config["model_policy"])
+    if packs is None:
+        packs = selected_packs(old)
+    if shared and packs:
+        raise AgentBaseError("Optional packs require a standalone project.")
+    generated = render(config["providers"], packs=packs, model_policy=config["model_policy"])
     if shared:
         for name in generated.keys() - LOCAL:
             if confined(root, name).exists():
@@ -169,7 +178,7 @@ def prepare(root: Path, *, update: bool, providers: list[str] | None = None, sha
 
 def check_inventory(root, manifest):
     config = load_config(root)
-    generated = render(config["providers"], model_policy=config["model_policy"])
+    generated = render(config["providers"], packs=selected_packs(manifest["files"]), model_policy=config["model_policy"])
     expected = set(generated) | set(instruction_bodies(config["providers"]))
     if manifest.get("layout") == "shared":
         expected &= LOCAL
@@ -181,6 +190,8 @@ def check_inventory(root, manifest):
 def prepare_share(root: Path, before: dict) -> dict[str, str | None]:
     """Check tracking and packaged bytes independently. Never rewrite project state."""
     manifest = load_manifest(root)
+    if selected_packs(manifest["files"]):
+        raise AgentBaseError("Review update --no-packs before switching to shared adapters.")
     generated = check_inventory(root, manifest)
     prepare(root, update=True, before=before)
     if manifest.get("layout") == "shared":
@@ -270,16 +281,16 @@ def uninstall(root: Path, *, purge: bool = False, dry_run: bool = False) -> dict
                         for name, body in changes.items()]}
 
 
-def install(root: Path, *, update: bool = False, providers: list[str] | None = None, shared: bool = False,
+def install(root: Path, *, update: bool = False, packs=None, providers: list[str] | None = None, shared: bool = False,
             dry_run: bool = False, model_policy: str | None = None) -> dict:
     root = root.resolve()
     if not root.is_dir():
         raise AgentBaseError("Project directory must already exist.")
     if dry_run:
-        changes = prepare(root, update=update, providers=providers, model_policy=model_policy, shared=shared)
+        changes = prepare(root, packs=packs, update=update, providers=providers, model_policy=model_policy, shared=shared)
     else:
         with project_lock(root):
-            changes = prepare(root, update=update, providers=providers, model_policy=model_policy, shared=shared)
+            changes = prepare(root, packs=packs, update=update, providers=providers, model_policy=model_policy, shared=shared)
             batch_write(root, changes)
     return {"dry_run": dry_run, "version": __version__,
             "changes": [{"path": name, "action": "remove" if body is None else "write"}

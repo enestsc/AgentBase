@@ -1,0 +1,10 @@
+{
+  "id": "explainer-video", "title": "Explainer Video", "level": 4,
+  "access": "write", "model_recommendations": {},
+  "responsibility": "Direct and render an original product film that shows verified behavior in the real interface.",
+  "trigger": "An explicit request for a repo introduction, product demo or technical explainer.",
+  "excludes": "Publishing, paid services, copied branding and unapproved dependencies.",
+  "inputs": "Audience, one observable outcome, duration, approved source evidence and synthetic data.",
+  "outputs": "Script, source-backed shot list, editable local scenes, playable review cut, captions and audiovisual checks.",
+  "skills": ["agentbase-explainer-video", "agentbase-visual-review"]
+}

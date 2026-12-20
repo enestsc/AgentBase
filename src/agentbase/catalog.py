@@ -3,6 +3,12 @@
 import json
 from importlib.resources import files
 
+PACKS = ("explainer-video", "code-review", "secret-audit", "sbom", "secure-config", "threat-model", "fix-verification")
+
+
+def explainer():
+    return json.loads(asset("explainer.json"))
+
 
 def asset(name: str) -> str:
     return files("agentbase").joinpath("assets", name).read_text(encoding="utf-8")

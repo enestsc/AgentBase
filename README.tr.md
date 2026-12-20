@@ -21,6 +21,34 @@ tüketimi gör. **Güvenlik** proje değişikliklerinden kontrol listesi çıkar
 **Tasarım** açık sayfayı ölçer. **Kaynaklar** ek becerilerin seçimini ve GitHub
 sürümlerini yönetir. [Örnekler ve sınırlar](docs/insights.tr.md).
 
+## İsteğe bağlı paketler ve abonelik kotası
+
+Python 3.11+ ile bu dalın kökünde temiz kurulum ve ayrı önizlemeler
+için aşağıdaki komutları kullan. Dry-run proje dosyalarını yazmaz.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+mkdir -p demo-codex demo-claude
+agentbase --project demo-codex init --standalone --provider codex --pack explainer-video --pack sbom --dry-run
+agentbase --project demo-claude init --standalone --provider claude --pack explainer-video --pack sbom --dry-run
+```
+
+Kurmak için seçtiğin komuttan `--dry-run` seçeneğini çıkar. [Örnek Ofis turunu](examples/explainer.py)
+`python examples/explainer.py > tour.html` ile üret ve yerelde aç. Node gerekmez. [Paket listesi ve kaynaklar](docs/curated.md)
+altı savunma becerisini, video ajanını ve kaldırma adımlarını açıklar.
+`update --pack` seçimin tamamını değiştirir. Seçeneksiz güncelleme seçimi korur.
+
+[Yerel eşleştirme](docs/curated.md#local-subscription-feed) sonrasında
+`agentbase office --all-projects --quota both --refresh-codex` iki kartı gösterir ve
+Codex ölçümünü dört dakikada bir yeniler. Codex için `agentbase office quota-read`, Claude Code için isteğe bağlı statusline
+kullanılır. Kart son alınan 5 saatlik ve haftalık kalan yüzdeleri ve sıfırlama
+saatini gösterir. Canlı değerler beş dakika sonra gizlenir. Elle aktarılan Claude Pro ekran ölçümleri ise beş dakika sonra eski olarak işaretlenir ve sıfırlanınca gizlenir. Oturum tokenları
+kullanılmaz. Model çağrısı yapılmaz. Codex kendi hesap hizmetine bağlanabilir.
+Office ölçümleri yalnızca bellekte tutar. Portu paylaşma. Hesap değiştirirken
+Office'i durdurup yeni kanal oluştur. Statusline hesap kimliği bildirmez.
+
 ## Merkezi güncelleme
 
 Windows kullanıcı kurulumunda **Güncellemeler → Tümünü güncelle** ile global

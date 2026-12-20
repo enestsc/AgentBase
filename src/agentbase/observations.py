@@ -6,7 +6,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from .catalog import asset
+from .catalog import PACKS, asset
 from .fs import AgentBaseError, atomic_write, confined, digest, json_text, project_lock, read_json
 
 LOCATION = ".agentbase-updates"
@@ -15,7 +15,7 @@ LOG = "skill-signals.json"
 
 @lru_cache(maxsize=2)
 def catalog(provider):
-    return frozenset(json.loads(asset("skill-lock.json"))[provider]["skills"])
+    return frozenset(json.loads(asset("skill-lock.json"))[provider]["skills"]).union("agentbase-" + name for name in PACKS)
 
 
 def _read(directory, now):

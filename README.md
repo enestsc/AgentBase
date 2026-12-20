@@ -21,6 +21,35 @@ review, design checks and pinned GitHub revisions. An observed file read is
 distinct from a skill invocation. Missing costs remain unknown. See
 [measurement limits](docs/office.md#skills-and-usage) and the [Turkish guide](docs/insights.tr.md).
 
+## Optional packs and subscription limits
+
+From this checkout with Python 3.11+, run two separate previews in a
+clean environment. Dry-run leaves project files unchanged.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+mkdir -p demo-codex demo-claude
+agentbase --project demo-codex init --standalone --provider codex --pack explainer-video --pack sbom --dry-run
+agentbase --project demo-claude init --standalone --provider claude --pack explainer-video --pack sbom --dry-run
+```
+
+Remove `--dry-run` from the chosen command to install. Generate a local [Office tour](examples/explainer.py) with synthetic data
+using `python examples/explainer.py > tour.html`. Open it without Node. See the
+[video specialist, six defensive packs and sources](docs/curated.md).
+An update with pack flags replaces the selection. Omitting them preserves it.
+
+[Pair local providers](docs/curated.md#local-subscription-feed) for
+five-hour and weekly remaining percentages, reset times and last receipt.
+Use `agentbase office --all-projects --quota both --refresh-codex` after pairing for
+both cards and four-minute Codex refreshes.
+Use `agentbase office quota-read` for Codex or the optional Claude Code status line.
+Live readings expire after five minutes. Manual Claude Pro observations remain labeled as historical until reset. No model calls or session token estimates
+are used. Codex may contact its account service. Office keeps readings in
+memory on loopback. Never forward the port. Stop Office and rotate the
+channel when switching accounts. Statusline omits account identity.
+
 ## Central updates
 
 The optional Windows launcher adds **Güncellemeler → Tümünü güncelle** for

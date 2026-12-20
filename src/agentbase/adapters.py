@@ -2,7 +2,7 @@
 
 import json
 
-from .catalog import asset, role_prompt, roles, skills
+from .catalog import PACKS, asset, explainer, role_prompt, roles, skills
 from .fs import AgentBaseError
 
 POLICY_FILES = {"codex": "agents/openai.yaml", "claude": "SKILL.md"}
@@ -34,10 +34,10 @@ def selection_policy(provider: str, body: str, enabled: bool) -> str:
     return "".join(lines)
 
 
-def render(providers: list[str], *, model_policy: str = "role") -> dict[str, str]:
+def render(providers: list[str], *, packs=(), model_policy: str = "role") -> dict[str, str]:
     result = {".agentbase/policy.md": asset("policy.md"),
               ".agentbase/licenses/superpowers.md": asset("superpowers-license.md")}
-    for role in roles():
+    for role in roles() + ([explainer()] if "explainer-video" in packs else []):
         name = "agentbase-" + role["id"]
         body = role_prompt(role)
         recommendations = role["model_recommendations"] if model_policy == "role" else {}
@@ -61,7 +61,12 @@ def render(providers: list[str], *, model_policy: str = "role") -> dict[str, str
                 + "".join(f"{key}: {value}\n" for key, value in recommendations.get("claude", {}).items())
                 + f"---\n\n{body}"
             )
-    for name, body in skills().items():
+    if set(packs).difference(PACKS):
+        raise AgentBaseError("Unknown standalone pack.")
+    selected = skills()
+    for pack in packs:
+        selected["agentbase-" + pack] = asset(pack + ".md")
+    for name, body in selected.items():
         if "codex" in providers:
             result[f".agents/skills/{name}/SKILL.md"] = body
         if "claude" in providers:

@@ -10,12 +10,12 @@ from pathlib import Path
 
 from . import __version__, local, memory, office, orchestrator, security, tasks
 from .brief import task_brief
-from .catalog import asset, role_prompt, roles, skills
+from .catalog import PACKS, asset, explainer, role_prompt, roles, skills
 from .config import DEFAULT, MODEL_POLICIES, limits, load_config, validate_config
 from .context import retrieve
 from .explain import project_report, report_changes
 from .fs import AgentBaseError, batch_write, confined, json_text, project_lock, read_json
-from .install import install, load_manifest, prepare, uninstall, verify_global
+from .install import MANIFEST, install, load_manifest, prepare, selected_packs, uninstall, verify_global
 
 
 def parser() -> argparse.ArgumentParser:
@@ -66,7 +66,9 @@ def parser() -> argparse.ArgumentParser:
     upgrade.add_argument("--all-projects", action="store_true", help="Also update enrolled projects")
     upgrade.add_argument("--offline", action="store_true", help="Use the installed build")
     upgrade.add_argument("--installed-commit", default="", help="Record the initial trusted build with --enable")
+    update.add_argument("--no-packs", action="store_true", help="Remove standalone packs")
     for command in (init, update):
+        command.add_argument("--pack", choices=PACKS, action="append", help="Select standalone packs (repeat for the full selection)")
         command.add_argument("--model-policy", choices=MODEL_POLICIES,
                              help="Use role recommendations or omit model and effort fields for host defaults")
     remove = commands.add_parser("uninstall", help="Remove AgentBase-managed files and blocks; user content is preserved")
@@ -78,7 +80,7 @@ def parser() -> argparse.ArgumentParser:
     configure.add_argument("--mode", choices=("sequential", "safe-parallel"))
     configure.add_argument("--max-concurrency", type=int)
     role = commands.add_parser("roles", help="List roles or show a canonical role")
-    role.add_argument("--role", choices=[r["id"] for r in roles()])
+    role.add_argument("--role", choices=[r["id"] for r in roles()] + ["explainer-video"])
     commands.add_parser("skills", help="List available progressively loaded skills")
     context = commands.add_parser("context", help="Retrieve explicitly selected files within a context budget")
     context.add_argument("paths", nargs="+")
@@ -245,21 +247,27 @@ def run(args: argparse.Namespace) -> dict | str:
         shared = getattr(args, "managed", False) and not args.standalone and UpdateCenter(Path.home()).enabled
         if shared:
             verify_global(Path.home(), providers)
-        return install(root, providers=providers, dry_run=args.dry_run, model_policy=args.model_policy, shared=shared)
+        return install(root, packs=args.pack, providers=providers, dry_run=args.dry_run, model_policy=args.model_policy, shared=shared)
     if args.command == "update":
         if getattr(args, "managed", False):
             from .compatibility import check_project
             check_project(root)
-        return install(root, update=True, dry_run=args.dry_run, model_policy=args.model_policy)
+        if args.no_packs and args.pack:
+            raise AgentBaseError("Choose --pack or --no-packs.")
+        return install(root, packs=[] if args.no_packs else args.pack, update=True, dry_run=args.dry_run, model_policy=args.model_policy)
     if args.command == "uninstall":
         return uninstall(root, purge=args.purge, dry_run=args.dry_run)
     if args.command == "doctor":
         return doctor(root)
-    if args.command == "roles":
-        return role_prompt(next(r for r in roles() if r["id"] == args.role)) if args.role else {
-            "orchestrator": "The primary host session", "roles": roles()}
-    if args.command == "skills":
-        return {"skills": list(skills())}
+    if args.command in ("roles", "skills"):
+        packs = selected_packs(load_manifest(root)["files"]) if confined(root, MANIFEST).is_file() else []
+        if args.command == "skills":
+            return {"skills": list(skills()) + ["agentbase-" + pack for pack in packs]}
+        available = roles()
+        if "explainer-video" in packs or args.role == "explainer-video":
+            available.append(explainer())
+        return role_prompt(next(r for r in available if r["id"] == args.role)) if args.role else {
+            "orchestrator": "The primary host session", "roles": available}
     if args.command == "configure":
         with project_lock(root):
             config = load_config(root)
