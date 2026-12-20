@@ -68,8 +68,12 @@ class Feed:
         # A status line can replay the cached response on every keystroke.
         if self.provider == "claude" and self.sample[0] != "screen" and values and values == self.sample[2]:
             return
-        self.sample = (state if state in ("offline", "loading") else "missing",
-                       int(time.time()) if values else None, values)
+        label = state if state in ("offline", "loading") else "missing"
+        if values:
+            self.sample = (label, int(time.time()), values)
+        elif self.sample[0] != "screen":
+            # Keep the last good reading and its receipt time; only the status changes.
+            self.sample = (label, self.sample[1], self.sample[2])
 
     def snapshot(self, now):
         state, at, values = self.sample
@@ -80,12 +84,16 @@ class Feed:
                 live = {}
             return {"provider": self.provider, "source": "screen", "at": at, "windows": live,
                     "state": "stale" if now - at >= 300 or not live else "manual"}
+        fresh = False
         if at is not None:
-            if not 0 <= now - at < 300 or not live:
-                state, live = "stale", {}
-            else:
+            if not 0 <= now - at:
+                live = {}
+            fresh = now - at < 300 and bool(live)
+            if not live or (state not in ("offline", "loading") and not fresh):
+                state = "stale"
+            elif state not in ("offline", "loading"):
                 state = "ok" if len(live) == 2 else "partial"
-        return {"provider": self.provider, "state": state, "at": at, "windows": live}
+        return {"provider": self.provider, "state": state, "at": at, "windows": live, "fresh": fresh}
 
 
 def codex_limits():
@@ -133,7 +141,7 @@ def refresh_codex(feed, stop):
             feed.receive({"state": "ok", "values": values})
         except (ValueError, OSError, RecursionError, subprocess.SubprocessError):
             feed.receive({"state": "offline"})
-        stop.wait(240)
+        stop.wait(60)
 
 
 def channel():

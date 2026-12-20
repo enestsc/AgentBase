@@ -860,6 +860,7 @@ function quotaGroup(q){
   const label=screen?quotaText.screen:q.provider==="codex"?"Codex":"Claude Code";
   title.append(element("strong",label),element("small",quotaText.title+" / "+quotaText.reset));
   if(screen)group.classList.add("observed");
+  if(!screen&&q.at&&!q.fresh)group.classList.add("old");
   const rows=[title];
   for(const key of ["five_hour","seven_day"]){
     const w=q.windows[key],row=element("div","","line");

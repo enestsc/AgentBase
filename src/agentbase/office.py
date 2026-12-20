@@ -40,7 +40,7 @@ def register_parser(commands):
     office.add_argument("--all-projects", action="store_true", help="Show recent local Codex and Claude Code projects for this user")
     office.add_argument("--session-names", action="store_true", help="Include local display names in the all-projects dashboard")
     office.add_argument("--quota", choices=(*PROVIDERS, "both"), help="Pair local subscription feeds")
-    office.add_argument("--refresh-codex", action="store_true", help="Read Codex subscription limits every four minutes")
+    office.add_argument("--refresh-codex", action="store_true", help="Read Codex subscription limits every minute (default with --quota codex/both)")
     sub = office.add_subparsers(dest="action")
     sub.add_parser("quota-read", help="Read selected Codex limits once over app-server stdio")
     sub.add_parser("statusline", help="Accept a Claude Code status line on stdin")
@@ -394,8 +394,9 @@ def run(args: argparse.Namespace, root: Path) -> dict:
     provider = getattr(args, "quota", None)
     providers = PROVIDERS if provider == "both" else [provider] if provider else []
     feed = [quota.Feed(name, quota.channel()) for name in providers]
-    refresh = getattr(args, "refresh_codex", False)
-    if refresh and "codex" not in providers:
+    # Codex limits refresh every minute by default whenever the Codex feed is paired.
+    refresh = "codex" in providers
+    if getattr(args, "refresh_codex", False) and not refresh:
         raise AgentBaseError("--refresh-codex requires --quota codex or --quota both.")
     with server(root, args.port, observer, feed=feed) as http:
         stop = threading.Event()

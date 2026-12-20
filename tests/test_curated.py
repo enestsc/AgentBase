@@ -62,8 +62,11 @@ class QuotaTests(unittest.TestCase):
         stop.wait.side_effect = lambda seconds: seen.append((seconds, feed.snapshot(200)["state"]))
         with patch("agentbase.quota.codex_limits", side_effect=[values, OSError]), patch("time.time", return_value=200):
             quota.refresh_codex(feed, stop)
-        self.assertEqual(seen, [(240, "partial"), (240, "offline")])
-        self.assertFalse(feed.snapshot(200)["windows"])
+        self.assertEqual(seen, [(60, "partial"), (60, "offline")])
+        # A failed read keeps the last good value, marked as not fresh once it ages.
+        self.assertEqual(feed.snapshot(200)["windows"]["five_hour"]["remaining"], 69)
+        self.assertTrue(feed.snapshot(200)["fresh"])
+        self.assertFalse(feed.snapshot(600)["fresh"])
 
     def test_combined_feeds_have_independent_values(self):
         feeds = [quota.Feed(p, "a" * 32) for p in ("codex", "claude")]
@@ -111,12 +114,15 @@ class QuotaTests(unittest.TestCase):
             feed.receive(msg)
         self.assertEqual(feed.snapshot(101)["windows"]["five_hour"]["remaining"], 87.5)
         self.assertEqual(feed.snapshot(201)["state"], "partial")
-        self.assertEqual(feed.snapshot(400)["state"], "stale")
-        self.assertFalse(feed.snapshot(400)["windows"])
+        old = feed.snapshot(400)
+        self.assertEqual((old["state"], old["fresh"], old["at"]), ("stale", False, 100))
+        # Last reading stays visible until its own reset time passes.
+        self.assertEqual(list(old["windows"]), ["seven_day"])
+        self.assertFalse(feed.snapshot(900)["windows"])
         for state in ("loading", "offline", "missing"):
             feed.receive({"state": state})
-            self.assertFalse(feed.snapshot(101)["windows"])
-            self.assertEqual(feed.snapshot(101)["state"], state)
+            self.assertEqual(feed.snapshot(101)["state"], "ok" if state == "missing" else state)
+            self.assertEqual(feed.snapshot(101)["windows"]["five_hour"]["remaining"], 87.5)
         for bad in (True, 101, -1, "private", float("nan"), None):
             self.assertFalse(quota.clean({"five_hour": [bad, 200]}))
 

@@ -383,4 +383,5 @@ form{display:flex;justify-content:flex-end;margin-bottom:12px}
 #quota b{color:var(--mint);margin-right:auto}
 #quota small{font-size:12px;color:var(--sub)}
 .quotaGroup+.quotaGroup{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+#quota .old b{color:var(--sub);opacity:.7}
 #quota .observed b,#quota .observed>small{color:var(--gold)}
