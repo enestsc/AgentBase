@@ -839,13 +839,19 @@ $("cat").onclick=()=>{
 let frame=0,day=false;
 setInterval(()=>{if(online&&!paused&&!document.hidden)room(++frame)},140);
 const quotaText={
-  screen:"Claude Pro",manual:"Ekran ölçümü",historical:"Eski ekran ölçümü",title:"Kalan",five_hour:"5 saat",seven_day:"Hafta",reset:"Yenilenme",at:"Son ölçüm",
+  screen:"Claude Pro",manual:"Ekran ölçümü",historical:"Eski ekran ölçümü",title:"Kalan",five_hour:"5 saat",seven_day:"Hafta",reset:"Yenilenme",at:"Son güncelleme",
   missing:"Veri yok",partial:"Eksik veri",stale:"Ölçüm eski",offline:"Çevrimdışı",loading:"Ölçülüyor"
 };
-function renderQuota(input,offline=false){
+function ago(seconds){
+  const m=Math.max(0,Math.floor(seconds/60));
+  return m<1?"şimdi":m<60?m+" dk önce":Math.floor(m/60)+" sa "+(m%60)+" dk önce";
+}
+function quotaLevel(remaining){return remaining>=80?"g":remaining>=50?"l":remaining>=25?"y":remaining>=10?"o":"r"}
+function renderQuota(input,offline=false,now=Date.now()/1000){
   const items=input?[input].flat():[];
   const card=$("quota");
-  const signature=JSON.stringify([items,offline]);
+  renderQuota.now=now;
+  const signature=JSON.stringify([items,offline,items.map(i=>i.at&&Math.floor((now-i.at)/60))]);
   if(signature===renderQuota.last)return;
   renderQuota.last=signature;
   card.hidden=!items.length;
@@ -866,11 +872,13 @@ function quotaGroup(q){
     const w=q.windows[key],row=element("div","","line");
     row.append(element("span",quotaText[key]),element("b",w?(w.remaining/100).toLocaleString(document.documentElement.lang,{style:"percent",maximumFractionDigits:2}):"—"),
       element("small",w?stamp(w.reset):"—"));
+    if(w)row.children[1].dataset.level=quotaLevel(w.remaining);
     row.lastChild.title=quotaText.reset;
     rows.push(row);
   }
-  const footer=screen?[q.state==="stale"?quotaText.historical:quotaText.manual,stamp(q.at)].join(" · "):
-    [quotaText[q.state],q.at&&quotaText.at+" "+stamp(q.at)].filter(Boolean).join(" · ");
+  const age=q.at?quotaText.at+": "+ago(renderQuota.now-q.at)+" ("+stamp(q.at)+")":"";
+  const footer=screen?[q.state==="stale"?quotaText.historical:quotaText.manual,age].join(" · "):
+    [quotaText[q.state],age].filter(Boolean).join(" · ");
   rows.push(element("small",footer));
   group.append(...rows);return group;
 }
@@ -879,7 +887,7 @@ async function poll(){
     const res=await fetch("/state",{headers:{"X-AgentBase-Office":"1"},cache:"no-store",signal:AbortSignal.timeout(4500)});
     if(!res.ok)throw Error();
     const next=await res.json();
-    renderQuota(next.quota);
+    renderQuota(next.quota,false,next.at);
     $("showUpdates").hidden=!next.updates;
     const change=JSON.stringify([next.agents,next.claims,next.events,next.edits,next.roles,next.native,next.hub,next.combined]);
     const update=signature!==change||!online;
@@ -890,7 +898,7 @@ async function poll(){
     $("clock").textContent=time(data.at);
     if(update)render();
   }catch{
-    if(data?.quota)renderQuota(data.quota,true);
+    if(data?.quota)renderQuota(data.quota,true,data.at);
     if(online||$("connection").textContent!=="Bağlantı kesildi"){
       online=false;$("connection").textContent="Bağlantı kesildi";$("connection").className="";
       render();
