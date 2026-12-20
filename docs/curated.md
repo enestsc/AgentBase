@@ -113,3 +113,20 @@ Do not proxy or forward the port.
   (characters divided by four, rounded up). No inference was run. Office
   counters lack matching task, commit, model, effort and acceptance labels.
   Collect matched runs before changing defaults or claiming token savings.
+
+## Windows startup with quota
+
+The Windows launcher enables both quota feeds only when a valid
+`AGENTBASE_QUOTA_CHANNEL` is set for the user; without it nothing changes.
+Set one fixed pairing value once, in PowerShell, then sign out and in (or restart
+the launcher) so the Startup shortcut and new terminals see it:
+
+```powershell
+[Environment]::SetEnvironmentVariable("AGENTBASE_QUOTA_CHANNEL", -join ((1..32) | ForEach-Object { "{0:x}" -f (Get-Random -Max 16) }), "User")
+```
+
+Claude Code started from any new terminal then shares that channel. Set the Claude
+`statusLine` command to `python -m agentbase office statusline` using the same
+interpreter. A fixed value is only suitable for a single local account.
+Rotate it with the same command when switching accounts. Codex limits refresh
+every minute while Office runs and `codex` is on PATH.

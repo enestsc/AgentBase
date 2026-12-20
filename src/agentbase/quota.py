@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -99,9 +100,10 @@ class Feed:
 def codex_limits():
     """Initialize stdio before reading limits. No thread, turn or account details."""
     with TemporaryDirectory() as cwd, subprocess.Popen(
-        ["codex", "app-server", "--listen", "stdio://", "-c", "analytics.enabled=false",
+        [shutil.which("codex") or "codex", "app-server", "--listen", "stdio://", "-c", "analytics.enabled=false",
          "-c", 'otel.exporter="none"', "-c", 'otel.trace_exporter="none"'],
         cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     ) as proc:
         timer = threading.Timer(12, proc.kill)
         timer.start()

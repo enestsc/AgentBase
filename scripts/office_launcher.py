@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
@@ -37,6 +38,8 @@ def bootstrap():
 if __name__ == "__main__":
     ACTIVE = bootstrap()
 
+from agentbase import quota  # noqa: E402
+from agentbase.fs import AgentBaseError  # noqa: E402
 from agentbase.office import OfficeHub, asset, server  # noqa: E402
 from agentbase.office_updates import UpdateActions  # noqa: E402
 from agentbase.updates import UpdateCenter  # noqa: E402
@@ -71,16 +74,31 @@ def running():
         conn.close()
 
 
+def quota_feeds():
+    """Opt-in: only when a valid AGENTBASE_QUOTA_CHANNEL is set for this user."""
+    try:
+        quota.channel()
+    except AgentBaseError:
+        return []
+    return [quota.Feed(name, quota.channel()) for name in ("codex", "claude")]
+
+
 def serve():
     center = UpdateCenter(Path.home())
     actions = UpdateActions(center) if center.enabled else None
-    with server(Path(__file__).resolve().parent, PORT, OfficeHub(session_names=True), updates=actions) as http:
+    feeds = quota_feeds()
+    stop = threading.Event()
+    if feeds:
+        threading.Thread(target=quota.refresh_codex, args=(feeds[0], stop), daemon=True).start()
+    with server(Path(__file__).resolve().parent, PORT, OfficeHub(session_names=True), updates=actions,
+                feed=feeds or None) as http:
         http.timeout = 0.75
         while True:
             http.handle_request()
             if (actions and not actions.lock.locked() and not (center.directory / ".agentbase/write.lock").exists()
                     and active_release() != ACTIVE):
                 break
+    stop.set()
     start_server()
 
 
