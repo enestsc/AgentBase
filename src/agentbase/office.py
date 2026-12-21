@@ -43,6 +43,8 @@ def register_parser(commands):
     office.add_argument("--refresh-codex", action="store_true", help="Read Codex subscription limits every minute (default with --quota codex/both)")
     sub = office.add_subparsers(dest="action")
     sub.add_parser("quota-read", help="Read selected Codex limits once over app-server stdio")
+    pair = sub.add_parser("quota-pair", help="Create the private pairing file shared by Office and Claude Code")
+    pair.add_argument("--rotate", action="store_true", help="Replace the pairing value when switching accounts")
     sub.add_parser("statusline", help="Accept a Claude Code status line on stdin")
     skill = sub.add_parser("skill", help="Report catalog skills actually used in the current host thread")
     skill.add_argument("--provider", choices=("codex",), default="codex")
@@ -356,6 +358,8 @@ def server(root: Path, port: int, observer: CodexTree | OfficeHub | None = None,
 
 
 def run(args: argparse.Namespace, root: Path) -> dict:
+    if args.action == "quota-pair":
+        return quota.pair(args.rotate)
     if args.action in ("statusline", "quota-read"):
         return quota.publish("claude" if args.action == "statusline" else "codex", args.port)
     if args.action == "skill":

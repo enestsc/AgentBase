@@ -114,12 +114,23 @@ Do not proxy or forward the port.
   counters lack matching task, commit, model, effort and acceptance labels.
   Collect matched runs before changing defaults or claiming token savings.
 
+## Pairing without environment variables
+
+Run `agentbase office quota-pair` once. It creates `~/.agentbase-quota-channel`
+(owner-only, 32 hex characters). Office, the Windows launcher and the Claude
+status line all read it, so the Claude desktop app, terminals and Startup
+shortcuts share one channel without exporting anything. `AGENTBASE_QUOTA_CHANNEL`
+still wins when set. A file with a link or shared permissions is ignored. Rotate it
+with `agentbase office quota-pair --rotate` when switching accounts, then restart
+Office and Claude Code. Without the CLI on PATH use
+`python3 -m agentbase office quota-pair` with `PYTHONPATH=<repo>/src`.
+
 ## Windows startup with quota
 
 The Windows launcher enables both quota feeds only when a valid
 `AGENTBASE_QUOTA_CHANNEL` is set for the user; without it nothing changes.
-Set one fixed pairing value once, in PowerShell, then sign out and in (or restart
-the launcher) so the Startup shortcut and new terminals see it:
+Run `python -m agentbase office quota-pair` once (preferred), or set a fixed
+pairing value in PowerShell, then restart the launcher:
 
 ```powershell
 [Environment]::SetEnvironmentVariable("AGENTBASE_QUOTA_CHANNEL", -join ((1..32) | ForEach-Object { "{0:x}" -f (Get-Random -Max 16) }), "User")

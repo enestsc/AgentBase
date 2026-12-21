@@ -8,7 +8,9 @@ import subprocess
 import sys
 import threading
 import time
+import secrets
 from http.client import HTTPConnection, HTTPException
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .fs import AgentBaseError
@@ -146,11 +148,44 @@ def refresh_codex(feed, stop):
         stop.wait(60)
 
 
+PAIR_FILE = ".agentbase-quota-channel"
+
+
+def pair_path():
+    return Path.home() / PAIR_FILE
+
+
+def stored_channel():
+    """Read the per-user pairing file. Reject links, other owners and shared access."""
+    path = pair_path()
+    try:
+        info = path.lstat()
+        if (not path.is_file() or path.is_symlink() or info.st_size > 64
+                or (os.name != "nt" and (info.st_uid != os.getuid() or info.st_mode & 0o077))):
+            return ""
+        return path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
 def channel():
-    value = os.getenv("AGENTBASE_QUOTA_CHANNEL", "")
+    """Environment value first, then the private per-user file."""
+    value = os.getenv("AGENTBASE_QUOTA_CHANNEL", "") or stored_channel()
     if not re.fullmatch("[a-f0-9]{32}", value):
-        raise AgentBaseError("Set a fresh AGENTBASE_QUOTA_CHANNEL for the selected account.")
+        raise AgentBaseError("Run `agentbase office quota-pair` or set AGENTBASE_QUOTA_CHANNEL.")
     return value
+
+
+def pair(rotate=False):
+    """Create the pairing file once. Rotate it when switching accounts."""
+    path = pair_path()
+    if stored_channel() and not rotate:
+        return "Quota pairing already exists"
+    path.unlink(missing_ok=True)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+        handle.write(secrets.token_hex(16))
+    return "Quota pairing created" if not rotate else "Quota pairing rotated"
 
 
 def publish(provider, port):

@@ -164,3 +164,31 @@ class QuotaTests(unittest.TestCase):
             finally:
                 http.shutdown()
                 worker.join()
+
+    @unittest.skipIf(os.name == "nt", "POSIX permission bits")
+    def test_pairing_file_is_private_and_environment_wins(self):
+        with TemporaryDirectory() as home, patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}), \
+                patch.dict(os.environ, clear=False):
+            os.environ.pop("AGENTBASE_QUOTA_CHANNEL", None)
+            with self.assertRaises(quota.AgentBaseError):
+                quota.channel()
+            self.assertEqual(quota.pair(), "Quota pairing created")
+            path = Path(home) / ".agentbase-quota-channel"
+            value = path.read_text()
+            self.assertEqual(oct(path.stat().st_mode & 0o777), "0o600")
+            self.assertEqual(quota.channel(), value)
+            self.assertEqual(quota.pair(), "Quota pairing already exists")
+            self.assertEqual(path.read_text(), value)
+            os.environ["AGENTBASE_QUOTA_CHANNEL"] = "b" * 32
+            self.assertEqual(quota.channel(), "b" * 32)
+            del os.environ["AGENTBASE_QUOTA_CHANNEL"]
+            path.chmod(0o644)
+            with self.assertRaises(quota.AgentBaseError):
+                quota.channel()
+            path.chmod(0o600)
+            self.assertEqual(quota.pair(rotate=True), "Quota pairing rotated")
+            self.assertNotEqual(path.read_text(), value)
+            path.unlink()
+            path.symlink_to(Path(home) / "elsewhere")
+            with self.assertRaises(quota.AgentBaseError):
+                quota.channel()
