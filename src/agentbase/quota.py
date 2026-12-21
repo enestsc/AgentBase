@@ -103,15 +103,34 @@ BUNDLED_CODEX = ("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/cod
                  "~/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
 
 
+def windows_store_codex():
+    """Codex desktop ships codex.exe inside a versioned, unlistable WindowsApps folder.
+
+    Dizin listelenemediği için glob çalışmaz; paket konumunu Windows'tan isteriz.
+    Yol sürümle değiştiği için sabit yazılmaz."""
+    if os.name != "nt":
+        return ""
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "(Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1).InstallLocation"],
+            capture_output=True, text=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    candidate = os.path.join(out, "app", "resources", "codex.exe") if out else ""
+    return candidate if candidate and os.path.isfile(candidate) else ""
+
+
 def codex_binary():
-    """PATH first, then the CLI bundled in the ChatGPT desktop app on macOS."""
+    """PATH first, then the CLI bundled in the ChatGPT/Codex desktop app (macOS, Windows)."""
     found = shutil.which("codex")
     if found:
         return found
     for candidate in map(os.path.expanduser, BUNDLED_CODEX):
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
-    return "codex"
+    return windows_store_codex() or "codex"
 
 
 def codex_limits():

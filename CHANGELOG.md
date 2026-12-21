@@ -5,9 +5,12 @@
 ## [Unreleased]
 
 ### Fixed
+- Windows'ta Codex masaüstü uygulamasının `codex.exe` dosyası (WindowsApps altında, sürüme göre değişen yol) bulunuyor; Codex kalan limit kartı artık Windows'ta da çalışıyor. macOS yolları korundu.
+- Claude Code'da kullanıcı turu elle durdurulunca (`[Request interrupted by user]`) sohbet beş dakika boyunca çalışıyor görünmüyor; Tur durdu olarak işaretleniyor.
 - Codex masaüstünde ana ve alt ajanların başarılı beceri dosyası okumaları artık oturum ve tur kimliğiyle otomatik eşleşiyor.
 
 ### Added
+- Tüm projeler görünümünde Claude alt ajanlarının türü (ör. general-purpose) ve, `--session-names` açıkken, görev başlığı; Claude'un yazdığı `agent-*.meta.json` dosyasından okunur.
 - Canlı ofiste ajan bazında beceri sinyalleri, sağlayıcının bildirdiği token ve maliyet değerleri.
 - İki sağlayıcı için 23 ek becerinin yedekli seçim ayarı, yerel görev önerileri ve isteğe bağlı GitHub karşılaştırması.
 - Git değişikliklerine bağlı güvenlik kanıtı denetimi ve tarayıcıda dar, geniş ve azaltılmış hareket ölçümleri.

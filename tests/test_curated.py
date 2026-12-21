@@ -87,7 +87,7 @@ class QuotaTests(unittest.TestCase):
                 worker.join()
 
     def test_stdio_requests_no_turn_or_account_profile(self):
-        with patch("agentbase.quota.subprocess.Popen") as launch:
+        with patch("agentbase.quota.subprocess.Popen") as launch, patch.object(quota, "windows_store_codex", return_value=""):
             proc = launch.return_value.__enter__.return_value
             proc.stdin = io.BytesIO()
             proc.stdout = io.BytesIO(b'{"id":1,"result":{}}\n{"method":"notification"}\n'
@@ -174,7 +174,8 @@ class QuotaTests(unittest.TestCase):
                     patch.object(quota, "BUNDLED_CODEX", (str(bundle),)):
                 self.assertEqual(quota.codex_binary(), str(bundle))
                 self.assertEqual(quota.codex_binary(), "/usr/bin/codex")
-            with patch("agentbase.quota.shutil.which", return_value=None), patch.object(quota, "BUNDLED_CODEX", ()):
+            with patch("agentbase.quota.shutil.which", return_value=None), patch.object(quota, "BUNDLED_CODEX", ()), \
+                    patch.object(quota, "windows_store_codex", return_value=""):
                 self.assertEqual(quota.codex_binary(), "codex")
 
     @unittest.skipIf(os.name == "nt", "POSIX permission bits")
@@ -204,3 +205,15 @@ class QuotaTests(unittest.TestCase):
             path.symlink_to(Path(home) / "elsewhere")
             with self.assertRaises(quota.AgentBaseError):
                 quota.channel()
+
+
+class WindowsCodexLookupTest(unittest.TestCase):
+    def test_store_lookup_only_returns_existing_file(self):
+        from unittest import mock
+
+        from agentbase import quota
+        with mock.patch.object(quota.os, "name", "posix"):
+            self.assertEqual(quota.windows_store_codex(), "")
+        with mock.patch.object(quota.os, "name", "nt"), \
+                mock.patch.object(quota.subprocess, "run", side_effect=OSError):
+            self.assertEqual(quota.windows_store_codex(), "")

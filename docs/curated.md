@@ -125,6 +125,14 @@ with `agentbase office quota-pair --rotate` when switching accounts, then restar
 Office and Claude Code. Without the CLI on PATH use
 `python3 -m agentbase office quota-pair` with `PYTHONPATH=<repo>/src`.
 
+## Where the Codex CLI is found
+
+Codex limits are read through `codex app-server`. Office looks for `codex` on PATH, then for
+the CLI bundled in the desktop app: the ChatGPT app on macOS, and on Windows the
+`OpenAI.Codex` Store package. The Windows folder is versioned and cannot be listed, so Office asks
+Windows for the package location with `Get-AppxPackage` instead of using a fixed path.
+If neither is found the card shows an offline state.
+
 ## Windows startup with quota
 
 The Windows launcher enables both quota feeds only when a valid

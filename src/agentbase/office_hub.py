@@ -108,6 +108,19 @@ def _codex(home: Path, now: int, names=False):
     return agents, len(rows) > CAP, skipped
 
 
+_INTERRUPT = "[Request interrupted by user"
+
+
+def _interrupted(content) -> bool:
+    """Only compare the fixed marker. The message text itself is never kept."""
+    if isinstance(content, str):
+        return content.startswith(_INTERRUPT)
+    return isinstance(content, list) and any(
+        isinstance(block, dict) and block.get("type") == "text"
+        and isinstance(block.get("text"), str) and block["text"].startswith(_INTERRUPT)
+        for block in content)
+
+
 def _claude_record(row, session: str, worker: str):
     # Only keep derived lifecycle metadata. Message bodies never enter the snapshot.
     if not isinstance(row, dict) or row.get("sessionId") != session or row.get("type") not in ("assistant", "user"):
@@ -123,6 +136,10 @@ def _claude_record(row, session: str, worker: str):
         return None
     at = int(datetime.fromisoformat(row.get("timestamp")).timestamp())
     state, activity = "working", None
+    if row["type"] == "user" and _interrupted(content):
+        # Kullanıcı turu elle durdurunca Claude assistant satırı yazmaz; yalnızca bu işaret kalır.
+        # Bunu tanımazsak durdurulmuş sohbet 5 dakika boyunca "çalışıyor" görünür.
+        return "stopped", at, None
     if row["type"] == "assistant":
         reason = row["message"].get("stop_reason") or row.get("stopReason")
         if reason in ("end_turn", "stop_sequence", "max_tokens", "refusal"):
@@ -205,6 +222,24 @@ def _claude_files(home: Path, since: int):
                         yield file, entry.name, False, agent.st_mtime
 
 
+def _claude_meta(home: Path, file: Path, names: bool):
+    """Claude writes agent-<id>.meta.json beside each subagent log: its type and task title.
+
+    Tür (ör. general-purpose) kimlik biçiminde olduğu için her zaman gösterilir. Görev başlığı
+    serbest metindir; yalnızca --session-names açıkken ve temizlenerek gösterilir."""
+    try:
+        meta = confined(home, file.with_suffix(".meta.json").relative_to(home).as_posix())
+        if not meta.is_file() or meta.stat().st_size > 16384:
+            return None, None
+        data = json.loads(meta.read_text(encoding="utf-8"))
+    except _ERRORS:
+        return None, None
+    kind = data.get("agentType") if isinstance(data, dict) else None
+    kind = kind if isinstance(kind, str) and re.fullmatch(r"[\w.:-]{1,48}", kind) else None
+    task = _display_name(data.get("description")) if names and isinstance(data, dict) else ""
+    return kind, task or None
+
+
 def _claude(home: Path, now: int, names=False):
     candidates = sorted(_claude_files(home, now - DAY), key=lambda item: -item[3])
     agents, skipped = {}, 0
@@ -224,6 +259,12 @@ def _claude(home: Path, now: int, names=False):
             if key not in agents or agents[key]["at"] < at:
                 agents[key] = _agent("claude", project, group, key, primary, "Subagent", state, at, at, now)
                 attach(agents[key], skills, usage, now)
+                if not primary:
+                    kind, task = _claude_meta(home, file, names)
+                    if kind:
+                        agents[key]["role"] = kind
+                    if task:
+                        agents[key]["task"] = task
                 if activity and not agents[key]["stale"]:
                     agents[key].update(activity=activity, activityAt=at)
                 if display:

@@ -366,6 +366,45 @@ class AllProjectsTests(unittest.TestCase):
         self.assertNotIn("activity", root)
         self.assertNotIn("activityAt", root)
 
+    def test_claude_user_interrupt_marker_stops_the_turn_without_keeping_text(self):
+        file = self.add_claude("Atlas", "chat")
+        base = {"sessionId": "chat", "timestamp": stamp(NOW), "cwd": str(self.home / "Atlas")}
+        file.write_bytes(line(base | {"type": "user", "message": {"content": "start"}}))
+        os.utime(file, (NOW, NOW))
+        self.assertEqual(self.read()["agents"][0]["state"], "working")
+        for content in ([{"type": "text", "text": "[Request interrupted by user]"}],
+                        [{"type": "text", "text": "[Request interrupted by user for tool use]"}],
+                        "[Request interrupted by user]"):
+            with file.open("ab") as stream:
+                stream.write(line(base | {"type": "user", "message": {"content": content}}))
+            os.utime(file, (NOW, NOW))
+            agent, = self.read()["agents"]
+            self.assertEqual(agent["state"], "stopped")
+            self.assertNotIn("interrupted", json.dumps(agent))
+            # Yeni kullanıcı mesajı turu yeniden başlatır.
+            with file.open("ab") as stream:
+                stream.write(line(base | {"type": "user", "message": {"content": "again"}}))
+            os.utime(file, (NOW, NOW))
+            self.assertEqual(self.read()["agents"][0]["state"], "working")
+
+    def test_claude_subagent_type_is_shown_and_task_title_needs_session_names(self):
+        self.add_claude("Atlas", "chat")
+        child = self.add_claude("Atlas", "chat", child=True)
+        meta = child.with_suffix(".meta.json")
+        meta.write_text(json.dumps({"agentType": "agentbase-qa-test-engineer", "description": "Kapsam testi yaz"}),
+                        encoding="utf-8")
+        def worker(hub):
+            return next(a for a in snapshot(self.home, hub)["agents"] if not a["primary"])
+        plain = worker(OfficeHub())
+        self.assertEqual(plain["role"], "agentbase-qa-test-engineer")
+        self.assertNotIn("task", plain)
+        self.assertEqual(worker(OfficeHub(session_names=True))["task"], "Kapsam testi yaz")
+        # Kimlik biçimine uymayan tür ve gizli görünen başlık gösterilmez.
+        meta.write_text(json.dumps({"agentType": "../x y", "description": "token=abc123"}), encoding="utf-8")
+        bad = worker(OfficeHub(session_names=True))
+        self.assertEqual(bad["role"], "Subagent")
+        self.assertNotIn("task", bad)
+
     def test_claude_only_uses_the_current_tool_type_not_content(self):
         file = self.add_claude("Atlas", "secret-chat")
         with file.open("ab") as stream:
