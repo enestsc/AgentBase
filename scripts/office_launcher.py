@@ -80,7 +80,8 @@ def quota_feeds():
         quota.channel()
     except AgentBaseError:
         return []
-    return [quota.Feed(name, quota.channel()) for name in ("codex", "claude")]
+    # Claude Desktop does not run the status line, so only Codex is paired for now.
+    return [quota.Feed("codex", quota.channel())]
 
 
 def serve():
