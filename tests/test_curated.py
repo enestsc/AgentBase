@@ -165,6 +165,18 @@ class QuotaTests(unittest.TestCase):
                 http.shutdown()
                 worker.join()
 
+    def test_codex_binary_falls_back_to_the_desktop_bundle(self):
+        with TemporaryDirectory() as home:
+            bundle = Path(home) / "codex"
+            bundle.write_text("#!/bin/sh\n")
+            bundle.chmod(0o755)
+            with patch("agentbase.quota.shutil.which", side_effect=[None, "/usr/bin/codex"]), \
+                    patch.object(quota, "BUNDLED_CODEX", (str(bundle),)):
+                self.assertEqual(quota.codex_binary(), str(bundle))
+                self.assertEqual(quota.codex_binary(), "/usr/bin/codex")
+            with patch("agentbase.quota.shutil.which", return_value=None), patch.object(quota, "BUNDLED_CODEX", ()):
+                self.assertEqual(quota.codex_binary(), "codex")
+
     @unittest.skipIf(os.name == "nt", "POSIX permission bits")
     def test_pairing_file_is_private_and_environment_wins(self):
         with TemporaryDirectory() as home, patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}), \

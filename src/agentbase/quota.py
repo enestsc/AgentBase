@@ -99,10 +99,25 @@ class Feed:
         return {"provider": self.provider, "state": state, "at": at, "windows": live, "fresh": fresh}
 
 
+BUNDLED_CODEX = ("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+                 "~/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
+
+
+def codex_binary():
+    """PATH first, then the CLI bundled in the ChatGPT desktop app on macOS."""
+    found = shutil.which("codex")
+    if found:
+        return found
+    for candidate in map(os.path.expanduser, BUNDLED_CODEX):
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return "codex"
+
+
 def codex_limits():
     """Initialize stdio before reading limits. No thread, turn or account details."""
     with TemporaryDirectory() as cwd, subprocess.Popen(
-        [shutil.which("codex") or "codex", "app-server", "--listen", "stdio://", "-c", "analytics.enabled=false",
+        [codex_binary(), "app-server", "--listen", "stdio://", "-c", "analytics.enabled=false",
          "-c", 'otel.exporter="none"', "-c", 'otel.trace_exporter="none"'],
         cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
