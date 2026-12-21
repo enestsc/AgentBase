@@ -12,9 +12,19 @@ from .adapters import POLICY_FILES, selection_policy
 from .fs import AgentBaseError
 from .install import text_at, verify_global
 
+# Where a source keeps its skills when it is not the top-level "skills" folder.
+LAYOUT = {"ref-ui-ux-pro-max": ".claude/skills"}
+
 # This allowlist is also the offline staging manifest. Project data never selects a URL.
 PACKS = {
-    "upstream-superpowers": ("obra/superpowers", "522986dabe61efd8bee711a6ffe30df679cf6195", None),
+    # using-superpowers is left out: it forces a skill check before every reply (see docs/skill-review.md).
+    "upstream-superpowers": ("obra/superpowers", "522986dabe61efd8bee711a6ffe30df679cf6195", {
+        "brainstorming", "diagnosing-superpowers", "dispatching-parallel-agents", "executing-plans",
+        "finishing-a-development-branch", "receiving-code-review", "requesting-code-review",
+        "subagent-driven-development", "systematic-debugging", "test-driven-development",
+        "using-git-worktrees", "verification-before-completion", "writing-plans", "writing-skills"}),
+    "ref-ui-ux-pro-max": ("nextlevelbuilder/ui-ux-pro-max-skill", "80b938ed4c823726fc5bc43bd69fb4c2e7b5ef14",
+                          {"ui-ux-pro-max"}),
     "ref-skills": ("emilkowalski/skills", "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
                    {"emil-design-eng", "animate", "animation-performance", "fix-layout-shift", "interrupt-ui", "review-animations"}),
     "ref-hallmark": ("Nutlope/hallmark", "04977e15f3dfd6ee4b74c887dac3eb52665d6c92", {"hallmark"}),
@@ -22,7 +32,7 @@ PACKS = {
                                   {"karpathy-guidelines"}),
 }
 LABELS = {"upstream-superpowers": "Superpowers", "ref-skills": "Emil Kowalski", "ref-hallmark": "Hallmark",
-          "ref-andrej-karpathy-skills": "Karpathy Guidelines"}
+          "ref-andrej-karpathy-skills": "Karpathy Guidelines", "ref-ui-ux-pro-max": "UI UX Pro Max"}
 REFERENCE = ("Cloudflare Security Audit", "cloudflare/security-audit-skill", "ff8913ca900023b4b50b7d0db54fb9c321d7d29f", 0)
 SHA = re.compile("[0-9a-f]{40}")
 
@@ -123,7 +133,7 @@ def _check(row):
 
 
 def _sources(online):
-    entries = [(LABELS[key], repo, revision, len(names) if names else 15)
+    entries = [(LABELS[key], repo, revision, len(names))
                for key, (repo, revision, names) in PACKS.items()]
     rows = [{"name": name, "repo": repo, "revision": revision, "count": count, "reference": count == 0,
              "latest": "", "status": "unchecked", "changedFiles": [], "truncated": False, "compare": ""}

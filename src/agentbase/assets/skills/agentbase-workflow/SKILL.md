@@ -15,6 +15,6 @@ When a named upstream skill is requested and installed, load it by its original 
 | Change | test-driven-development, systematic-debugging | test-driven-development, systematic-debugging |
 | Review | verify-change | requesting-code-review, receiving-code-review |
 | Close | verification-before-completion, prepare-release | verification-before-completion, finishing-a-development-branch |
-| Workflow maintenance | explain-project | using-superpowers, writing-skills, diagnosing-superpowers |
+| Workflow maintenance | explain-project | writing-skills, diagnosing-superpowers |
 
 AgentBase names in the table use the `agentbase-` prefix. For security-sensitive controls use agentbase-security-audit, agentbase-security-regression and agentbase-verify-security with isolated synthetic fixtures and separate review evidence. Keep sensitive inputs out of logs. Distinguish planned actions from observed results and state remaining gaps.

@@ -14,6 +14,11 @@ def asset(name: str) -> str:
     return files("agentbase").joinpath("assets", name).read_text(encoding="utf-8")
 
 
+def external() -> dict:
+    """Reviewed third-party references. Data only: nothing here is installed or fetched."""
+    return json.loads(asset("skill-catalog.json"))
+
+
 def roles() -> list[dict]:
     return json.loads(asset("roles.json"))
 

@@ -262,7 +262,11 @@ def _local_path(value: str) -> Path:
     return path
 
 
+_LAST_TURNS: dict = {}
+
+
 def _read_turns(home: Path, path: str, thread: str):
+    key = (str(home), path, thread)
     try:
         relative = _local_path(path).relative_to(home / "sessions")
         if not relative.name.endswith("-" + thread + ".jsonl"):
@@ -271,9 +275,16 @@ def _read_turns(home: Path, path: str, thread: str):
         if not file.is_file():
             return _EMPTY
         info = file.stat()
-        return _cursor(file, info.st_dev, info.st_ino, thread).read(file, info.st_size, info.st_mtime_ns)
-    except (OSError, ValueError, TypeError, OverflowError, RuntimeError):
+        result = _cursor(file, info.st_dev, info.st_ino, thread).read(file, info.st_size, info.st_mtime_ns)
+    except OSError:
+        # The log can be locked for a moment on Windows; keep the last reading of this thread.
+        return _LAST_TURNS.get(key, _EMPTY)
+    except (ValueError, TypeError, OverflowError, RuntimeError):
         return _EMPTY
+    if len(_LAST_TURNS) >= 512:
+        _LAST_TURNS.clear()
+    _LAST_TURNS[key] = result
+    return result
 
 
 def _same_project(cwd: str, root: Path) -> bool:

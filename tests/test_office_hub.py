@@ -430,6 +430,90 @@ class AllProjectsTests(unittest.TestCase):
         self.assertNotIn("activity", agent)
         self.assertEqual(agent["state"], "done")
 
+    def test_brief_read_failure_keeps_agents_and_a_lasting_one_does_not(self):
+        self.add_codex("Atlas", "lead")
+        hub = OfficeHub()
+        with patch("agentbase.office_hub.time.monotonic", return_value=100.0):
+            self.assertEqual(len(hub.snapshot()["agents"]), 1)
+        locked = patch("agentbase.office_hub.sqlite3.connect", side_effect=sqlite3.OperationalError("database is locked"))
+        with locked, patch("agentbase.office_hub.time.monotonic", return_value=105.0):
+            state = hub.snapshot()
+        self.assertEqual(len(state["agents"]), 1)
+        self.assertTrue(state["hub"]["codex"]["retrying"])
+        with locked, patch("agentbase.office_hub.time.monotonic", return_value=130.0):
+            state = hub.snapshot()
+        self.assertEqual(state["agents"], [])
+        self.assertFalse(state["hub"]["codex"]["ready"])
+
+    def test_locked_claude_log_keeps_the_known_agent_only_if_it_was_read_before(self):
+        self.add_claude("Atlas", "chat")
+        hub, fresh = OfficeHub(), OfficeHub()
+        with patch("agentbase.office_hub.time.monotonic", return_value=100.0):
+            hub.snapshot()
+        with patch("agentbase.office_hub._claude_tail", side_effect=PermissionError), \
+                patch("agentbase.office_hub.time.monotonic", return_value=105.0):
+            self.assertEqual(len(hub.snapshot()["agents"]), 1)
+            self.assertEqual(fresh.snapshot()["agents"], [])
+
+    def test_refused_claude_folder_keeps_the_agent_only_within_grace(self):
+        self.add_claude("Atlas", "chat", child=True)
+        hub = OfficeHub()
+        with patch("agentbase.office_hub.time.monotonic", return_value=100.0):
+            self.assertEqual(len(hub.snapshot()["agents"]), 1)
+        real = Path.iterdir
+
+        def refuse(path):
+            if path.name == "subagents":
+                raise PermissionError
+            return real(path)
+
+        with patch.object(Path, "iterdir", refuse):
+            with patch("agentbase.office_hub.time.monotonic", return_value=105.0):
+                self.assertEqual(len(hub.snapshot()["agents"]), 1)
+            with patch("agentbase.office_hub.time.monotonic", return_value=130.0):
+                self.assertEqual(hub.snapshot()["agents"], [])
+
+    def test_subagent_handback_ends_the_worker_until_it_is_resumed(self):
+        file = self.add_claude("Atlas", "chat", child=True)
+
+        def append(kind, content):
+            with file.open("ab") as stream:
+                stream.write(line({"sessionId": "chat", "timestamp": stamp(NOW), "cwd": str(self.home / "Atlas"),
+                                   "type": kind, "message": {"content": content, "stop_reason": "tool_use"}}))
+            os.utime(file, (NOW, NOW))
+
+        append("assistant", [{"type": "tool_use", "name": "SubagentHandback"}])
+        append("user", [{"type": "tool_result"}])
+        self.assertEqual(self.read()["agents"][0]["state"], "done")
+        append("user", "one more question")
+        self.assertEqual(self.read()["agents"][0]["state"], "working")
+
+    def test_background_work_keeps_the_main_agent_at_its_desk_until_it_ends(self):
+        file = self.add_claude("Atlas", "chat", reason="end_turn")
+
+        def append(row, at=NOW):
+            with file.open("ab") as stream:
+                stream.write(line({"sessionId": "chat", "timestamp": stamp(at), **row}))
+            os.utime(file, (NOW, NOW))
+
+        note = "<task-notification><task-id>job1</task-id><status>completed</status></task-notification>"
+        hub = OfficeHub()
+
+        def fresh():
+            hub.last_read = 0  # skip the one second response cache
+            return snapshot(self.home, hub)["agents"][0]
+
+        append({"type": "user", "toolUseResult": {"backgroundTaskId": "job1"}})
+        agent = fresh()
+        self.assertEqual((agent["state"], agent["activity"]), ("working", "background"))
+        append({"type": "user", "message": {"content": note}})  # typed text is not a notification
+        append({"type": "assistant", "message": {"content": "reply", "stop_reason": "end_turn"}})
+        self.assertEqual(fresh()["activity"], "background")
+        append({"type": "queue-operation", "operation": "enqueue", "content": note})
+        self.assertEqual(fresh()["state"], "done")
+        append({"type": "user", "toolUseResult": {"isAsync": True, "agentId": "old"}}, NOW - 3 * 3600)
+        self.assertEqual(fresh()["state"], "done")
+
     def test_malformed_records_cannot_start_or_refresh_a_turn(self):
         self.add_codex("Atlas", "lead", at=NOW-500)
         path = self.codex / "sessions/rollout-lead.jsonl"

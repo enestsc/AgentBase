@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-from .catalog import roles
+from .catalog import external, roles
 from .compatibility import delegation
 from .config import load_config
 from .fs import AgentBaseError, confined
@@ -16,10 +16,21 @@ ROUTES = (
     ("review", "code review|kod incele|kod gozden", "code-reviewer", "requesting-code-review"),
     ("layout", "layout shift|duzen kayma|yerlesim kayma", "frontend-engineer", "fix-layout-shift"),
     ("interrupt", "interrupt|kesilebilir|iptal edilebilir", "frontend-engineer", "interrupt-ui"),
+    ("video", "video|remotion|animation style|animasyon stil", "frontend-engineer", "agentbase-skill-scout"),
+    ("slides", "slayt|sunum|slide deck|powerpoint|pptx", "documentation-engineer", "agentbase-skill-scout"),
+    ("seo", "seo|aeo|arama gorunurlugu|search visibility|answer engine|app store listing",
+     "frontend-engineer documentation-engineer", "agentbase-search-visibility"),
+    ("marketing", "marketing|pazarlama|conversion rate|donusum orani",
+     "documentation-engineer", "agentbase-skill-scout"),
+    ("research", "research|arastir|son 30 gun", "codebase-explorer", "agentbase-skill-scout"),
+    ("browser", "browser|tarayici|playwright|e2e", "qa-test-engineer", "agentbase-visual-review agentbase-skill-scout"),
+    ("automation", "automation|otomasyon|n8n", "devops-engineer", "agentbase-skill-scout"),
+    ("context", "token|context window|baglam penceresi", "task-planner", "agentbase-skill-scout"),
+    ("explain", "diagram|diyagram|codebase|kod tabani", "codebase-explorer", "agentbase-explain-project agentbase-skill-scout"),
     ("motion", "animation|transition|animasyon|hareket|titreme|layout shift",
      "frontend-engineer design-reviewer", "agentbase-interaction-design animate review-animations animation-performance"),
     ("design", r"interface|frontend|ui\b|ux\b|design|tasarim|arayuz|responsive|ekran|css|gorsel",
-     "frontend-engineer design-reviewer", "agentbase-frontend-design hallmark emil-design-eng agentbase-visual-review"),
+     "frontend-engineer design-reviewer", "agentbase-frontend-design ui-ux-pro-max hallmark emil-design-eng agentbase-visual-review"),
     ("fix", "fix|bug|debug|hata|duzelt|bozul|crash|regres",
      "debugger qa-test-engineer", "agentbase-systematic-debugging agentbase-test-driven-development"),
     ("data", "database|migration|veritabani|sql|sorgu", "database-engineer", "agentbase-verify-change"),
@@ -39,6 +50,17 @@ ROUTES = (
 STACKS = {"Web": ("package.json", "index.html", "vite.config.ts", "next.config.js"),
           "Python": ("pyproject.toml", "requirements.txt"), ".NET": ("global.json", "Directory.Build.props"),
           "Rust": ("Cargo.toml",), "Go": ("go.mod",)}
+
+
+def _external(route_ids, provider, restricted):
+    catalog = external()
+    order = {"core": 0, "suggest": 1, "hold": 2}
+    rows = [item for item in catalog["items"]
+            if set(item["routes"]) & set(route_ids) and item["compat"] in (provider, "both", "tool")
+            and not item["archived"] and not (restricted and item["category"] == "Ajan orkestrasyonu")]
+    rows.sort(key=lambda item: (order[item["verdict"]], -item["stars"], item["repo"]))
+    keys = ("repo", "verdict", "what", "license", "cost", "note", "revision")
+    return [{key: item[key] for key in keys} | {"checked": catalog["checked"]} for item in rows[:5]]
 
 
 def recommend(root, home, goal, provider):
@@ -64,7 +86,10 @@ def recommend(root, home, goal, provider):
         specialists = []
         skills = [n for n in skills if n not in ("dispatching-parallel-agents", "subagent-driven-development")]
     known = {r["id"] for r in roles()}
+    configured = provider in config.get("providers", [provider])
     return {"provider": provider, "stack": stacks, "routes": [r[0] for r in matched[:3]],
             "skills": skills, "specialists": ["agentbase-" + n for n in specialists if n in known],
             "execution": config.get("execution"), "delegation": mode, "started": False,
+            "external": _external([r[0] for r in matched[:3]], provider, mode == "restricted") if configured else [],
+            "installed": False,
             "advisory": "Use only where project rules, claims and host permissions allow."}

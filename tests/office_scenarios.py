@@ -186,11 +186,11 @@ if __name__ == "__main__":
             if refs := os.getenv("AGENTBASE_TEST_REFS"):
                 from contextlib import redirect_stdout
 
-                from scripts.stage_user import PACKS, upstream
+                from scripts.stage_user import LAYOUT, PACKS, upstream
 
                 with redirect_stdout(sys.stderr):
                     for folder, args in PACKS.items():
-                        upstream(center.home, Path(refs) / folder, *args)
+                        upstream(center.home, Path(refs) / folder, *args, base=LAYOUT.get(folder, "skills"))
             new = center.home / "Desktop/Deniz"
             new.mkdir(parents=True)
             install(new)

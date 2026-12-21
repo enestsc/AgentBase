@@ -1,0 +1,253 @@
+{
+ "tool": "NVIDIA SkillSpector c41a67a6, static, no LLM",
+ "date": "2026-12-22",
+ "severity": {
+  "LOW": 2337,
+  "MEDIUM": 384,
+  "incomplete": 12,
+  "CRITICAL": 162,
+  "HIGH": 135
+ },
+ "repos": {
+  "DietrichGebert/ponytail": {
+   "scanned": 14,
+   "flagged": 0,
+   "failed": 0
+  },
+  "Fission-AI/OpenSpec": {
+   "scanned": 32,
+   "flagged": 0,
+   "failed": 0
+  },
+  "Graphify-Labs/graphify": {
+   "scanned": 1,
+   "flagged": 1,
+   "failed": 0
+  },
+  "JuliusBrussee/caveman": {
+   "scanned": 28,
+   "flagged": 2,
+   "failed": 0
+  },
+  "KnowifyLab/Understand-Anything": {
+   "scanned": 10,
+   "flagged": 3,
+   "failed": 0
+  },
+  "Leonxlnx/taste-skill": {
+   "scanned": 16,
+   "flagged": 0,
+   "failed": 1
+  },
+  "NVIDIA/SkillSpector": {
+   "scanned": 34,
+   "flagged": 5,
+   "failed": 0
+  },
+  "Nutlope/hallmark": {
+   "scanned": 0,
+   "flagged": 0,
+   "failed": 1
+  },
+  "OpenMontageInc/OpenMontage": {
+   "scanned": 141,
+   "flagged": 25,
+   "failed": 0
+  },
+  "affaan-m/ECC": {
+   "scanned": 1143,
+   "flagged": 33,
+   "failed": 0
+  },
+  "alchaincyf/huashu-design": {
+   "scanned": 0,
+   "flagged": 0,
+   "failed": 1
+  },
+  "anthropics/claude-plugins-official": {
+   "scanned": 62,
+   "flagged": 12,
+   "failed": 0
+  },
+  "anthropics/skills": {
+   "scanned": 19,
+   "flagged": 4,
+   "failed": 1
+  },
+  "ayghri/i-have-adhd": {
+   "scanned": 2,
+   "flagged": 0,
+   "failed": 0
+  },
+  "blader/humanizer": {
+   "scanned": 2,
+   "flagged": 1,
+   "failed": 0
+  },
+  "bmad-code-org/BMAD-METHOD": {
+   "scanned": 57,
+   "flagged": 9,
+   "failed": 0
+  },
+  "career-ops-hq/career-ops": {
+   "scanned": 11,
+   "flagged": 0,
+   "failed": 0
+  },
+  "cheaper-inference/OmniRoute": {
+   "scanned": 47,
+   "flagged": 2,
+   "failed": 0
+  },
+  "cloudflare/security-audit-skill": {
+   "scanned": 2,
+   "flagged": 1,
+   "failed": 0
+  },
+  "coreyhaines31/marketingskills": {
+   "scanned": 53,
+   "flagged": 8,
+   "failed": 0
+  },
+  "emilkowalski/skills": {
+   "scanned": 23,
+   "flagged": 1,
+   "failed": 0
+  },
+  "garrytan/gstack": {
+   "scanned": 76,
+   "flagged": 34,
+   "failed": 1
+  },
+  "github/spec-kit": {
+   "scanned": 2,
+   "flagged": 0,
+   "failed": 0
+  },
+  "headroomlabs-ai/headroom": {
+   "scanned": 2,
+   "flagged": 0,
+   "failed": 0
+  },
+  "heydamir/unslop": {
+   "scanned": 1,
+   "flagged": 1,
+   "failed": 0
+  },
+  "heygen-com/hyperframes": {
+   "scanned": 29,
+   "flagged": 12,
+   "failed": 1
+  },
+  "hugohe3/ppt-master": {
+   "scanned": 0,
+   "flagged": 0,
+   "failed": 1
+  },
+  "langflow-ai/langflow": {
+   "scanned": 11,
+   "flagged": 0,
+   "failed": 0
+  },
+  "langgenius/dify": {
+   "scanned": 13,
+   "flagged": 0,
+   "failed": 0
+  },
+  "mattpocock/skills": {
+   "scanned": 39,
+   "flagged": 1,
+   "failed": 0
+  },
+  "microsoft/playwright-cli": {
+   "scanned": 2,
+   "flagged": 1,
+   "failed": 0
+  },
+  "multica-ai/andrej-karpathy-skills": {
+   "scanned": 1,
+   "flagged": 0,
+   "failed": 0
+  },
+  "mvanhorn/last30days-skill": {
+   "scanned": 0,
+   "flagged": 0,
+   "failed": 1
+  },
+  "n8n-io/n8n": {
+   "scanned": 47,
+   "flagged": 5,
+   "failed": 0
+  },
+  "nextlevelbuilder/ui-ux-pro-max-skill": {
+   "scanned": 12,
+   "flagged": 6,
+   "failed": 1
+  },
+  "obra/superpowers": {
+   "scanned": 15,
+   "flagged": 3,
+   "failed": 0
+  },
+  "open-gsd/gsd-core": {
+   "scanned": 146,
+   "flagged": 0,
+   "failed": 0
+  },
+  "openai/plugins": {
+   "scanned": 570,
+   "flagged": 73,
+   "failed": 1
+  },
+  "openai/skills": {
+   "scanned": 44,
+   "flagged": 11,
+   "failed": 0
+  },
+  "pbakaus/impeccable": {
+   "scanned": 26,
+   "flagged": 22,
+   "failed": 0
+  },
+  "petergpt/cpp-3d-styles": {
+   "scanned": 0,
+   "flagged": 0,
+   "failed": 1
+  },
+  "remotion-dev/skills": {
+   "scanned": 14,
+   "flagged": 3,
+   "failed": 0
+  },
+  "thedotmack/claude-mem": {
+   "scanned": 56,
+   "flagged": 9,
+   "failed": 0
+  },
+  "tt-a1i/archify": {
+   "scanned": 5,
+   "flagged": 1,
+   "failed": 1
+  },
+  "upstash/context7": {
+   "scanned": 10,
+   "flagged": 0,
+   "failed": 0
+  },
+  "vercel-labs/agent-skills": {
+   "scanned": 9,
+   "flagged": 2,
+   "failed": 0
+  },
+  "vercel-labs/skills": {
+   "scanned": 5,
+   "flagged": 0,
+   "failed": 0
+  },
+  "wshobson/agents": {
+   "scanned": 186,
+   "flagged": 6,
+   "failed": 0
+  }
+ }
+}

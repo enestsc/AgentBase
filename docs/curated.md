@@ -149,3 +149,16 @@ Claude Code started from any new terminal then shares that channel. Set the Clau
 interpreter. A fixed value is only suitable for a single local account.
 Rotate it with the same command when switching accounts. Codex limits refresh
 every minute while Office runs and `codex` is on PATH.
+
+## Third-party catalog
+
+`src/agentbase/assets/skill-catalog.json` lists external skills and tools with
+the reviewed commit, license (`null` when GitHub cannot identify one), cost,
+risk note and verdict (`core`, `suggest`, `hold`). It holds references only:
+no upstream code ships, and nothing is installed or fetched at runtime.
+Summaries of purpose and compatibility come from repository descriptions and
+READMEs that were not all read in full; they are not test evidence. Star counts
+and dates are a snapshot from the `checked` date. `core` means "propose first",
+not "installed". `agentbase recommend` returns matching entries in `external`;
+`agentbase library --catalog` returns all of them. Rebuild the visual page with
+`python scripts/build_atlas.py`.

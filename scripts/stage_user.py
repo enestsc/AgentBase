@@ -13,7 +13,7 @@ from agentbase.adapters import POLICY_FILES, selection_policy, user_files
 from agentbase.catalog import skills
 from agentbase.fs import json_text
 from agentbase.integrity import DESTINATIONS, fingerprint
-from agentbase.skill_updates import PACKS
+from agentbase.skill_updates import LAYOUT, PACKS
 
 
 def write(path, content):
@@ -22,8 +22,8 @@ def write(path, content):
         stream.write(content if isinstance(content, bytes) else content.encode())
 
 
-def upstream(root, checkout, source, revision, selected):
-    cmd = ["git", "-C", str(checkout), "archive", "--format=zip", revision, "skills"]
+def upstream(root, checkout, source, revision, selected, base="skills"):
+    cmd = ["git", "-C", str(checkout), "archive", "--format=zip", revision, base]
     archive = subprocess.check_output(cmd)
     credit = f"Source https://github.com/{source}/tree/{revision}\n"
     if source.startswith("multica-ai/"):
@@ -35,15 +35,23 @@ def upstream(root, checkout, source, revision, selected):
         for info in files.infolist():
             if info.is_dir():
                 continue
-            prefix, name, relative = info.filename.split("/", 2)
+            if not info.filename.startswith(base + "/"):
+                raise ValueError(info.filename)
+            name, relative = info.filename.removeprefix(base + "/").split("/", 1)
             if selected and name not in selected:
                 continue
-            if (prefix != "skills" or not re.fullmatch("[a-z0-9-]+", name)
+            if (not re.fullmatch("[a-z0-9-]+", name)
                     or not re.fullmatch(r"[\w./ -]+", relative) or relative.startswith("/") or ".." in relative.split("/")):
                 raise ValueError(info.filename)
             raw = files.read(info)
             if relative == "SKILL.md" or "/scripts/" in info.filename and b"\x00" not in raw:
                 raw = raw.replace(b"\r\n", b"\n")
+            if name == "ui-ux-pro-max":
+                # A __pycache__ written into the installed skill would fail its integrity check.
+                if relative.endswith(".py"):
+                    raw = re.sub(rb"(?m)^import sys\r?$", b"import sys\nsys.dont_write_bytecode = True", raw, count=1)
+                elif relative.endswith(".md"):
+                    raw = raw.replace(b"python scripts/", b"python3 -B scripts/")
             for provider in (".agents", ".claude"):
                 dest = root / provider / "skills" / name
                 body = raw
@@ -52,12 +60,12 @@ def upstream(root, checkout, source, revision, selected):
                     write(dest/"UPSTREAM.txt", credit.encode() + license_text)
                     if provider == ".claude" and b"disable-model-invocation:" not in raw.split(b"\n---", 1)[0]:
                         body = raw.replace(b"---\n", b"---\ndisable-model-invocation: true\n", 1)
-                    if provider == ".agents" and f"skills/{name}/agents/openai.yaml" not in files.namelist():
+                    if provider == ".agents" and f"{base}/{name}/agents/openai.yaml" not in files.namelist():
                         write(dest/"agents/openai.yaml", "policy:\n  allow_implicit_invocation: false\n")
                 elif relative == "agents/openai.yaml":
                     body = raw.replace(b"allow_implicit_invocation: true", b"allow_implicit_invocation: false")
                 write(dest / relative, body)
-    if selected and selected != found or not selected and len(found) != 15:
+    if selected != found:
         raise ValueError(f"Incomplete skill set for {source}")
     print(source, len(found))
 
@@ -69,7 +77,7 @@ def stage(root, refs=None):
     print("AgentBase", len(skills()))
     if refs:
         for folder, args in PACKS.items():
-            upstream(root, refs / folder, *args)
+            upstream(root, refs / folder, *args, base=LAYOUT.get(folder, "skills"))
 
 
 def write_lock(preview):

@@ -1,0 +1,242 @@
+{
+ "anthropics/skills": {
+  "state": "waiting",
+  "why": "Lisans karışık: belge skill'leri yeniden dağıtılamaz. Dosya bazında seçim gerekir."
+ },
+ "anthropics/claude-plugins-official": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "openai/plugins": {
+  "state": "waiting",
+  "why": "Lisansı tanınmıyor; pakete almadan önce kullanım hakkı netleşmeli."
+ },
+ "openai/skills": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Taşınıyor; yeni işte openai/plugins kullan."
+ },
+ "agentskills/agentskills": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "vercel-labs/skills": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "vercel-labs/agent-skills": {
+  "state": "waiting",
+  "why": "Lisansı tanınmıyor; pakete almadan önce kullanım hakkı netleşmeli."
+ },
+ "affaan-m/ECC": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Hook çalıştırır; AgentBase'in \"dış kod opt-in\" kuralı gereği otomatik açılmaz."
+ },
+ "wshobson/agents": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "hesreallyhim/awesome-claude-code": {
+  "state": "waiting",
+  "why": "Lisansı tanınmıyor; pakete almadan önce kullanım hakkı netleşmeli."
+ },
+ "obra/superpowers": {
+  "state": "installed",
+  "why": "15 skill'den 14'ü kuruldu. using-superpowers alınmadı: her cevaptan önce zorunlu skill kontrolü dayatıyor."
+ },
+ "open-gsd/gsd-core": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "gsd-build/get-shit-done": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Arşivli. Yenisini kullan."
+ },
+ "github/spec-kit": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "Fission-AI/OpenSpec": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "bmad-code-org/BMAD-METHOD": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Ağır süreç; AgentBase Orchestrator ile çakışır. Lisans özel."
+ },
+ "generalaction/emdash": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Ayrı uygulama; AgentBase office ile benzer alanda."
+ },
+ "StudioDesk/studio-desk": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Çok küçük (2 yıldız), olgun değil."
+ },
+ "zetbrush/multiagents": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. 52 yıldız, lisans yok = kullanım hakkı belirsiz."
+ },
+ "DFearing/multi-agent-flow": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. 5 yıldız. Fikir için bak, bağımlılık yapma."
+ },
+ "patoles/agent-flow": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "BloopAI/vibe-kanban": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Topluluk bakımına geçiş açıklanmış."
+ },
+ "Comfy-Org/ComfyUI": {
+  "state": "waiting",
+  "why": "Ayrı bir araç; skill olarak kopyalanmaz, ayrıca kurulması gerekir."
+ },
+ "Comfy-Org/comfy-mcp": {
+  "state": "waiting",
+  "why": "MCP ya da komut satırı kurulumu ister; bağlantı ve izin senin onayınla açılır."
+ },
+ "remotion-dev/skills": {
+  "state": "waiting",
+  "why": "Lisansı tanınmıyor; pakete almadan önce kullanım hakkı netleşmeli."
+ },
+ "microsoft/playwright-cli": {
+  "state": "waiting",
+  "why": "MCP ya da komut satırı kurulumu ister; bağlantı ve izin senin onayınla açılır."
+ },
+ "microsoft/playwright-mcp": {
+  "state": "waiting",
+  "why": "MCP ya da komut satırı kurulumu ister; bağlantı ve izin senin onayınla açılır."
+ },
+ "upstash/context7": {
+  "state": "waiting",
+  "why": "MCP ya da komut satırı kurulumu ister; bağlantı ve izin senin onayınla açılır."
+ },
+ "n8n-io/n8n": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Sustainable Use lisansı: ticari kısıtları var."
+ },
+ "langflow-ai/langflow": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Başka bir ürün alanı; AgentBase kapsamı dışı."
+ },
+ "langgenius/dify": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Ek koşullu lisans (çoklu kiracı kısıtı)."
+ },
+ "nextlevelbuilder/ui-ux-pro-max-skill": {
+  "state": "installed",
+  "why": "Bu turda eklendi: ui-ux-pro-max. Betikleri elle incelendi; önbellek yazmaması için hazırlık sırasında küçük bir değişiklik yapılıyor."
+ },
+ "pbakaus/impeccable": {
+  "state": "rejected",
+  "why": "Kötü niyet bulunmadı, ama ilk kullanımda incelenemeyen bir program indirip sormadan çalıştırıyor."
+ },
+ "Leonxlnx/taste-skill": {
+  "state": "waiting",
+  "why": "120 MB ve 3531 dosya; bütünlük denetimi sınırını aşıyor. Küçültülmüş bir seçim ayrıca hazırlanabilir."
+ },
+ "emilkowalski/skills": {
+  "state": "installed",
+  "why": "6 animasyon ve arayüz skill'i kuruldu (emil-design-eng, animate, animation-performance, fix-layout-shift, interrupt-ui, review-animations)."
+ },
+ "Nutlope/hallmark": {
+  "state": "installed",
+  "why": "hallmark kuruldu. İçindeki hook kuran betik çalıştırılmamalı."
+ },
+ "alchaincyf/huashu-design": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "heydamir/unslop": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "tt-a1i/archify": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "KnowifyLab/Understand-Anything": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "Graphify-Labs/graphify": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "mvanhorn/last30days-skill": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "headroomlabs-ai/headroom": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Trafiği araya girer; gizlilik incelemesi şart."
+ },
+ "career-ops-hq/career-ops": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. AgentBase kapsamı dışı."
+ },
+ "heygen-com/hyperframes": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "OpenMontageInc/OpenMontage": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. AGPL-3.0: gömersen kaynak açma yükümlülüğü doğar."
+ },
+ "hugohe3/ppt-master": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "blader/humanizer": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "coreyhaines31/marketingskills": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "multica-ai/andrej-karpathy-skills": {
+  "state": "installed",
+  "why": "karpathy-guidelines kuruldu."
+ },
+ "DietrichGebert/ponytail": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "JuliusBrussee/caveman": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "thedotmack/claude-mem": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. memory.py ile çakışır; hook ve DB opt-in kalmalı."
+ },
+ "ayghri/i-have-adhd": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "cheaper-inference/OmniRoute": {
+  "state": "rejected",
+  "why": "Şimdilik alınmadı. Prompt'lar üçüncü taraflara gider; yerel varsayılanla çelişir."
+ },
+ "cloudflare/security-audit-skill": {
+  "state": "used",
+  "why": "Kurulmadı; AgentBase'in kendi güvenlik inceleme skill'i için referans olarak duruyor."
+ },
+ "NVIDIA/SkillSpector": {
+  "state": "used",
+  "why": "Skill taramasında kullanıldı. AgentBase kendiliğinden çalıştırmaz; yeni skill eklerken elle çalıştırılır."
+ },
+ "garrytan/gstack": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "mattpocock/skills": {
+  "state": "waiting",
+  "why": "Pakete alınmadı. Gerektiğinde ajan önerir; onayınla taranıp okunduktan sonra kurulur."
+ },
+ "petergpt/cpp-3d-styles": {
+  "state": "waiting",
+  "why": "Arşiv 33 MB, kütüphane 1,1 GB ve C++ derleyip çalıştırıyor. 3D video işi çıktığında kurulmalı."
+ }
+}

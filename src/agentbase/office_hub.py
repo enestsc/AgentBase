@@ -21,6 +21,14 @@ from .office_metrics import ClaudeMetrics, attach
 DAY = 86400
 CAP = 200
 TAIL = 512 * 1024
+# How long a provider's last good reading survives read failures, and how long SQLite waits on a lock.
+GRACE = 15
+# Background commands and agents outlive the turn that started them. A job whose end was never
+# written (the host was closed) is forgotten after JOB_AGE.
+JOB_AGE = 2 * 3600
+BACKLOG = 16 * 1024 * 1024
+_JOB_MARKS = (b'"backgroundTaskId"', b'"isAsync"', b'<task-notification>', b'"task_id"')
+DB_TIMEOUT = 1.0
 _ERRORS = (OSError, ValueError, TypeError, OverflowError, RuntimeError, sqlite3.Error)
 _CLAUDE_TOOLS = {"Read": "read", "Grep": "search", "Glob": "search", "Edit": "edit", "Write": "edit",
                  "MultiEdit": "edit", "Bash": "terminal", "WebFetch": "web", "WebSearch": "web",
@@ -65,7 +73,7 @@ def _display_name(value):
 
 def _codex(home: Path, now: int, names=False):
     uri = confined(home, "state_5.sqlite").as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=0.25)) as db:
+    with closing(sqlite3.connect(uri, uri=True, timeout=DB_TIMEOUT)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         columns = {r[1] for r in db.execute("PRAGMA table_info(threads)")}
         field = "t.name" if names and "name" in columns else "NULL"
@@ -155,6 +163,18 @@ def _claude_record(row, session: str, worker: str):
     return state, at, activity
 
 
+def _only_results(content) -> bool:
+    return isinstance(content, list) and bool(content) and all(
+        isinstance(block, dict) and block.get("type") == "tool_result" for block in content)
+
+
+def _handed_back(row) -> bool:
+    content = row["message"].get("content")
+    return isinstance(content, list) and any(
+        isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "SubagentHandback"
+        for block in content)
+
+
 def _claude_project(row, folder):
     # Claude encodes the initial project directory in the log folder. A later
     # tool can run in a subdirectory. Compare prefixes without touching that tree.
@@ -164,6 +184,47 @@ def _claude_project(row, folder):
             cwd = parent
             break
     return project_identity(str(cwd))
+
+
+def _job_row(row, session: str, jobs: dict):
+    """Track only job identifiers and start times. Commands and outputs are never kept."""
+    if not isinstance(row, dict) or row.get("sessionId") != session or row.get("isSidechain"):
+        return
+    result, note = row.get("toolUseResult"), ""
+    if row.get("type") == "queue-operation":
+        note = row.get("content")
+    elif row.get("type") == "user" and (row.get("origin") or {}).get("kind") == "task-notification":
+        note = (row.get("message") or {}).get("content")
+    if isinstance(note, str) and note.startswith("<task-notification>") and "<status>" in note:
+        for job in re.findall(r"<task-id>([\w-]{1,64})</task-id>", note):
+            jobs.pop(job, None)
+    elif row.get("type") == "user" and isinstance(result, dict):
+        started = result.get("backgroundTaskId") or (result.get("isAsync") is True and result.get("agentId"))
+        if isinstance(started, str):
+            jobs[started] = int(datetime.fromisoformat(row.get("timestamp")).timestamp())
+        elif isinstance(result.get("task_id"), str):
+            jobs.pop(result["task_id"], None)
+
+
+def _claude_jobs(path: Path, session: str, size: int, now: int, seen: dict) -> bool:
+    """Read only what was appended since the last snapshot."""
+    offset, jobs = seen.get(path, (None, {}))
+    if offset is None or size < offset:
+        offset, jobs = max(0, size - BACKLOG), {}
+    if size > offset:
+        with path.open("rb") as stream:
+            stream.seek(offset)
+            for line in stream:
+                if not line.endswith(b"\n"):
+                    break
+                offset += len(line)
+                if any(mark in line for mark in _JOB_MARKS):
+                    try:
+                        _job_row(json.loads(line), session, jobs)
+                    except _ERRORS:
+                        continue
+    seen[path] = (offset, jobs)
+    return any(0 <= now - at < JOB_AGE for at in jobs.values())
 
 
 @lru_cache(maxsize=256)
@@ -176,6 +237,8 @@ def _claude_tail(path: Path, session: str, size: int, mtime: int, names: bool):
     metrics = ClaudeMetrics(partial=bool(offset or lines[-1]))
     worker = path.stem.removeprefix("agent-") if path.parent.name == "subagents" else ""
     folder = path.parents[2].name if worker else path.parent.name
+    # A subagent that reports with SubagentHandback ends on that call and its result, without end_turn.
+    closing = bool(worker)
     for line in reversed(lines[1 if offset else 0:-1]):
         try:
             row = json.loads(line)
@@ -185,6 +248,13 @@ def _claude_tail(path: Path, session: str, size: int, mtime: int, names: bool):
             if record := _claude_record(row, session, worker):
                 if not marker:
                     marker = (_claude_project(row, folder), *record)
+                if closing:
+                    if row["type"] == "assistant":
+                        closing = False
+                        if _handed_back(row):
+                            marker = (marker[0], "done", marker[2], None)
+                    elif not _only_results(row["message"].get("content")):
+                        closing = False
                 metrics.observe(row, record[0], record[1])
         except _ERRORS:
             metrics.partial = True
@@ -192,11 +262,15 @@ def _claude_tail(path: Path, session: str, size: int, mtime: int, names: bool):
     return (*marker, display, metrics.skills, metrics.summary()) if marker else None
 
 
-def _entries(directory: Path):
+def _entries(directory: Path, refused=None):
     for entry in directory.iterdir():
         try:
             info = entry.lstat()
         except FileNotFoundError:
+            continue
+        except PermissionError:
+            if refused is not None:
+                refused.append(entry)
             continue
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             continue
@@ -204,20 +278,30 @@ def _entries(directory: Path):
             yield entry, info
 
 
-def _claude_files(home: Path, since: int):
+def _child_entries(directory: Path, refused: list):
+    # Windows can briefly refuse a folder that is being created, renamed or scanned.
+    try:
+        yield from _entries(directory, refused)
+    except FileNotFoundError:
+        return
+    except PermissionError:
+        refused.append(directory)
+
+
+def _claude_files(home: Path, since: int, refused: list):
     base = confined(home, "projects")
-    for folder, info in _entries(base):
+    for folder, info in _entries(base, refused):
         if not stat.S_ISDIR(info.st_mode):
             continue
-        for entry, meta in _entries(folder):
+        for entry, meta in _child_entries(folder, refused):
             if stat.S_ISREG(meta.st_mode):
                 if meta.st_mtime >= since:
                     yield entry, entry.stem, True, meta.st_mtime
                 continue
-            for sub, subinfo in _entries(entry):
+            for sub, subinfo in _child_entries(entry, refused):
                 if sub.name != "subagents" or not stat.S_ISDIR(subinfo.st_mode):
                     continue
-                for file, agent in _entries(sub):
+                for file, agent in _child_entries(sub, refused):
                     if stat.S_ISREG(agent.st_mode) and file.stem.startswith("agent-") and agent.st_mtime >= since:
                         yield file, entry.name, False, agent.st_mtime
 
@@ -240,17 +324,39 @@ def _claude_meta(home: Path, file: Path, names: bool):
     return kind, task or None
 
 
-def _claude(home: Path, now: int, names=False):
-    candidates = sorted(_claude_files(home, now - DAY), key=lambda item: -item[3])
+def _claude(home: Path, now: int, names=False, memo=None, jobs=None):
+    memo = {} if memo is None else memo
+    jobs = {} if jobs is None else jobs
+    refused = []
+    candidates = sorted(_claude_files(home, now - DAY, refused), key=lambda item: -item[3])
+    listed = [(file, session, primary, None) for file, session, primary, _ in candidates[:CAP]]
+    if refused:
+        # The scan was partial: keep recently read logs that could not be listed this time.
+        seen = {item[0] for item in listed}
+        listed += [(file, session, primary, marker) for file, (marker, session, primary, at) in memo.items()
+                   if file not in seen and time.monotonic() - at < GRACE]
     agents, skipped = {}, 0
-    for file, session, primary, _ in candidates[:CAP]:
+    for file, session, primary, carried in listed:
         try:
-            path = confined(home, file.relative_to(home).as_posix())
-            info = path.stat()
-            marker = _claude_tail(path, session, info.st_size, info.st_mtime_ns, names and primary)
+            path = None if carried else confined(home, file.relative_to(home).as_posix())
+            try:
+                if path:
+                    info = path.stat()
+                    marker = _claude_tail(path, session, info.st_size, info.st_mtime_ns, names and primary)
+                else:
+                    marker = carried
+            except OSError:
+                if file not in memo:
+                    raise
+                marker = None
             if not marker:
+                # A locked file, or a tail filled by one huge record, must not remove a known agent.
                 skipped += 1
-                continue
+                if file not in memo:
+                    continue
+                marker = memo[file][0]
+            if not carried:
+                memo[file] = (marker, session, primary, time.monotonic())
             project, state, at, activity, display, skills, usage = marker
             if at < now - DAY:
                 continue
@@ -269,14 +375,19 @@ def _claude(home: Path, now: int, names=False):
                     agents[key].update(activity=activity, activityAt=at)
                 if display:
                     agents[key]["sessionName"] = display
+                waiting = state == "done" or agents[key]["stale"]
+                if primary and path and _claude_jobs(path, session, info.st_size, now, jobs) and waiting:
+                    agents[key].update(state="working", stale=False, activity="background", activityAt=at)
         except _ERRORS:
             skipped += 1
+    for gone in memo.keys() - {item[0] for item in listed}:
+        del memo[gone]
     for row in agents.values():
         if not row["primary"] and (root := agents.get(row["group"])):
             for field in ("projectId", "projectName", "sessionName"):
                 if field in root:
                     row[field] = root[field]
-    return list(agents.values()), len(candidates) > CAP, skipped
+    return list(agents.values()), len(candidates) > CAP, skipped + len(refused)
 
 
 class OfficeHub:
@@ -287,6 +398,9 @@ class OfficeHub:
         self.lock = threading.Lock()
         self.last_read = float("-inf")
         self.result = {}
+        self.good = {}
+        self.claude_memo = {}
+        self.claude_jobs = {}
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -301,11 +415,19 @@ class OfficeHub:
         for provider, env, reader in (("codex", "CODEX_HOME", _codex), ("claude", "CLAUDE_CONFIG_DIR", _claude)):
             try:
                 home = _local_path(os.getenv(env) or str(Path.home() / ("." + provider))).resolve()
-                rows, truncated, skipped = reader(home, now, self.session_names)
+                extra = {"memo": self.claude_memo, "jobs": self.claude_jobs} if provider == "claude" else {}
+                rows, truncated, skipped = reader(home, now, self.session_names, **extra)
+                status = {"ready": True, "truncated": truncated, "skipped": skipped}
+                self.good[provider] = (time.monotonic(), [dict(row) for row in rows], status)
                 agents.extend(rows)
-                providers[provider] = {"ready": True, "truncated": truncated, "skipped": skipped}
+                providers[provider] = status
             except _ERRORS:
-                providers[provider] = {"ready": False}
+                at, rows, status = self.good.get(provider, (float("-inf"), [], {}))
+                if time.monotonic() - at < GRACE:
+                    agents.extend(dict(row) for row in rows)
+                    providers[provider] = status | {"retrying": True}
+                else:
+                    providers[provider] = {"ready": False}
         names = {}
         for row in agents:
             names.setdefault(row["projectName"].casefold(), set()).add(row["projectId"])

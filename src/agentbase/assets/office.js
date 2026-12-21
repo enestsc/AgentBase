@@ -30,7 +30,7 @@ const summary = a => a.source==="recent" ? a.task||a.sessionName||(a.primary?"An
 const shortId = a => a.id.length>12 ? a.id.slice(0,10)+"…" : a.id;
 const active = a => OfficeModel.active(a,online);
 const activities = new Map(Object.entries({
-  terminal:"Terminal komutu",edit:"Dosya düzenleme",read:"Dosya okuma",search:"Dosya arama",
+  background:"Arka planda iş sürüyor",terminal:"Terminal komutu",edit:"Dosya düzenleme",read:"Dosya okuma",search:"Dosya arama",
   delegate:"Alt ajan çağrısı",coordinate:"Ekip iletişimi",wait:"Ajan bekleme",plan:"Plan güncelleme",
   browser:"Tarayıcı işlemi",web:"Web araştırması",image:"Görsel inceleme",tool:"Araç çağrısı"
 }));
@@ -882,11 +882,13 @@ function quotaGroup(q){
   rows.push(element("small",footer));
   group.append(...rows);return group;
 }
+let pollFailures=0;
 async function poll(){
   try{
     const res=await fetch("/state",{headers:{"X-AgentBase-Office":"1"},cache:"no-store",signal:AbortSignal.timeout(4500)});
     if(!res.ok)throw Error();
     const next=await res.json();
+    pollFailures=0;
     renderQuota(next.quota,false,next.at);
     $("showUpdates").hidden=!next.updates;
     const change=JSON.stringify([next.agents,next.claims,next.events,next.edits,next.roles,next.native,next.hub,next.combined]);
@@ -898,6 +900,8 @@ async function poll(){
     $("clock").textContent=time(data.at);
     if(update)render();
   }catch{
+    // Tek bir geç yanıt (yavaş disk, antivirüs taraması) ofisi çevrimdışı göstermesin.
+    if(++pollFailures<2&&online)return;
     if(data?.quota)renderQuota(data.quota,true,data.at);
     if(online||$("connection").textContent!=="Bağlantı kesildi"){
       online=false;$("connection").textContent="Bağlantı kesildi";$("connection").className="";

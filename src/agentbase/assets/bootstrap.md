@@ -9,4 +9,5 @@ Send the scoped brief to the assigned worker only after the claim succeeds.
 Default: sequential, one worker. Workers return concise evidence-backed
 handoffs; only the Orchestrator updates shared task state/contracts/memory.
 Provider permissions remain authoritative; AgentBase policies are cooperative.
+When a task needs a capability you lack, use agentbase-skill-scout to propose one.
 No silent model calls, destructive actions, commits or pushes. Preserve user work.

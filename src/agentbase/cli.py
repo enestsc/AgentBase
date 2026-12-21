@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__, local, memory, office, orchestrator, security, tasks
 from .brief import task_brief
-from .catalog import PACKS, asset, explainer, role_prompt, roles, skills
+from .catalog import PACKS, asset, explainer, external, role_prompt, roles, skills
 from .config import DEFAULT, MODEL_POLICIES, limits, load_config, validate_config
 from .context import retrieve
 from .explain import project_report, report_changes
@@ -29,6 +29,7 @@ def parser() -> argparse.ArgumentParser:
     operation.add_argument("--online", action="store_true", help="Check known GitHub sources for updates")
     operation.add_argument("--automatic", action="store_true")
     operation.add_argument("--manual", action="store_true")
+    operation.add_argument("--catalog", action="store_true", help="List reviewed third-party skills and tools")
     library.add_argument("--dry-run", action="store_true")
     suggest = commands.add_parser("recommend", help="Preview task-specific installed skills and specialists locally")
     suggest.add_argument("--goal", required=True)
@@ -186,6 +187,8 @@ def run(args: argparse.Namespace) -> dict | str:
     if args.command == "design":
         from .design import validate
         return ("(" + asset("office-design.js") + ")()") if args.script else validate(args.file)
+    if args.command == "library" and args.catalog:
+        return external()
     if args.command == "library":
         from .skill_updates import inventory
         from .updates import UpdateCenter

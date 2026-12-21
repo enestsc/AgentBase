@@ -1,6 +1,6 @@
 # User-wide installation
 
-The core wheel provides 21 AgentBase skills and 19 specialist roles. The main
+The core wheel provides 23 AgentBase skills and 19 specialist roles. The main
 session owns coordination. A role definition does not consume a worker slot.
 The host sets actual concurrency. AgentBase task scheduling defaults to one
 worker, and safe parallel mode accepts a limit between 1 and 32 for compatible
@@ -51,7 +51,8 @@ entries, depth 12, 4 MB per file and 20 MB total.
 
 | Checkout folder | Project | Selection |
 |---|---|---|
-| upstream-superpowers | [Superpowers](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195) | All 15 skill directories |
+| upstream-superpowers | [Superpowers](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195) | 14 of 15; `using-superpowers` is left out ([review](skill-review.md)) |
+| ref-ui-ux-pro-max | [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/80b938ed) | ui-ux-pro-max, from `.claude/skills` |
 | ref-skills | [Emil Kowalski](https://github.com/emilkowalski/skills/tree/82d613b20ae1ef6e8c1951232d8f8edabf784f95) | emil-design-eng, animate, animation-performance, fix-layout-shift, interrupt-ui, review-animations |
 | ref-hallmark | [Hallmark](https://github.com/Nutlope/hallmark/tree/04977e15f3dfd6ee4b74c887dac3eb52665d6c92) | hallmark |
 | ref-andrej-karpathy-skills | [Multica](https://github.com/multica-ai/andrej-karpathy-skills/tree/2c606141936f1eeef17fa3043a72095b4765b9c2) | karpathy-guidelines |
@@ -73,7 +74,7 @@ packaged fingerprints. `agentbase library --manual` reverses this choice.
 Start new sessions to reload discovery. The host still decides what to load.
 The equivalent control is **Beceriler → Kaynaklar**. This setting is separate
 from the managed routing instructions. `agentbase library --online` checks the
-four public sources and the Cloudflare reference on GitHub. It does not install
+five public sources and the Cloudflare reference on GitHub. It does not install
 or execute upstream changes. New source revisions require a reviewed package.
 
 [Cloudflare's audit workflow](https://github.com/cloudflare/security-audit-skill/tree/ff8913ca900023b4b50b7d0db54fb9c321d7d29f)

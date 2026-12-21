@@ -5,11 +5,18 @@
 ## [Unreleased]
 
 ### Fixed
+- Claude oturumunda arka plan komutu ya da alt ajan sürerken ana ajan artık masada "Arka planda iş sürüyor" olarak kalıyor. Bitişi yazılmamış iş iki saat sonra unutulur.
+- Raporunu `SubagentHandback` ile veren Claude alt ajanları artık "çalışıyor/sinyal eski" yerine bitti görünüyor.
+- Canlı ofiste ajanların kısa süre kaybolup geri gelmesi: tüm projeler görünümünde kilitli Codex veritabanı, erişimi anlık reddedilen dosya veya klasör ve tek geç yanıt artık son okumayı silmiyor (en çok 15 saniye korunur).
 - Windows'ta Codex masaüstü uygulamasının `codex.exe` dosyası (WindowsApps altında, sürüme göre değişen yol) bulunuyor; Codex kalan limit kartı artık Windows'ta da çalışıyor. macOS yolları korundu.
 - Claude Code'da kullanıcı turu elle durdurulunca (`[Request interrupted by user]`) sohbet beş dakika boyunca çalışıyor görünmüyor; Tur durdu olarak işaretleniyor.
 - Codex masaüstünde ana ve alt ajanların başarılı beceri dosyası okumaları artık oturum ve tur kimliğiyle otomatik eşleşiyor.
 
 ### Added
+- İsteğe bağlı pakete UI UX Pro Max eklendi; `using-superpowers` çıkarıldı. Tarama ve inceleme sonuçları `docs/skill-review.md` içinde.
+- Üçüncü taraf skill ve araç kataloğu (60 kayıt: sabit commit, lisans, ücret, risk notu). `recommend` yanıtında `external` önerileri ve `library --catalog` listesi. Hiçbir şey otomatik kurulmaz.
+- `agentbase-skill-scout` ve `agentbase-search-visibility` (SEO, AEO, GEO) becerileri.
+- Kataloğu görselleştiren `docs/skill-atlas.html`; `python scripts/build_atlas.py` ile yeniden üretilir.
 - Tüm projeler görünümünde Claude alt ajanlarının türü (ör. general-purpose) ve, `--session-names` açıkken, görev başlığı; Claude'un yazdığı `agent-*.meta.json` dosyasından okunur.
 - Canlı ofiste ajan bazında beceri sinyalleri, sağlayıcının bildirdiği token ve maliyet değerleri.
 - İki sağlayıcı için 23 ek becerinin yedekli seçim ayarı, yerel görev önerileri ve isteğe bağlı GitHub karşılaştırması.

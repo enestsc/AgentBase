@@ -65,14 +65,14 @@ class OptionalSkillsTests(unittest.TestCase):
             data = skill_updates.inventory(self.home)
             self.assertEqual(data["auto"], "manual")
             self.assertTrue(all(row["status"] == "unchecked" for row in data["sources"]))
-            self.assertEqual([row["count"] for row in data["sources"]], [15, 6, 1, 1, 0])
+            self.assertEqual([row["count"] for row in data["sources"]], [14, 1, 6, 1, 1, 0])
             self.assertTrue(data["sources"][-1]["reference"])
             self.assertNotIn(str(self.home), str(data))
             for host in data["providers"].values():
-                self.assertEqual(host["skills"], 44)
+                self.assertEqual(host["skills"], 46)
                 self.assertEqual(host["agents"], 19)
                 self.assertEqual(host["optionalSkills"], 23)
-                self.assertEqual(host["nativeSkills"], 21)
+                self.assertEqual(host["nativeSkills"], 23)
             self.assertTrue(self.center.skill_mode(True)["ok"])
             self.assertEqual(skill_updates.inventory(self.home)["auto"], "active")
             first = next(iter(self.policies))
@@ -94,7 +94,7 @@ class OptionalSkillsTests(unittest.TestCase):
         data = skill_updates.inventory(self.home)
         self.assertEqual(data["auto"], "blocked")
         self.assertEqual(data["providers"]["claude"]["issues"], ["writing-skills"])
-        self.assertEqual(data["providers"]["claude"]["skills"], 43)
+        self.assertEqual(data["providers"]["claude"]["skills"], 45)
         self.assertNotIn("private", str(data))
         self.assertEqual(self.policies, {p: p.read_bytes() for p in self.policies})
         extra.unlink()
@@ -180,7 +180,7 @@ class SourceChecks(unittest.TestCase):
     def test_offline_and_untrusted_revision_never_produce_links(self):
         with patch.object(skill_updates, "_get", side_effect=OSError("private failure")):
             report = skill_updates._sources(True)
-        self.assertEqual(len(report), 5)
+        self.assertEqual(len(report), 6)
         self.assertTrue(all(row["status"] == "offline" for row in report))
         self.assertNotIn("private failure", str(report))
         with patch.object(skill_updates, "_get", return_value=b"file:///private") as get:

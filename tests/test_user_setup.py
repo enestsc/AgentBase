@@ -37,7 +37,7 @@ class UserSetupTests(unittest.TestCase):
             self.assertTrue(verify(target, "codex")["ok"])
             full = verify(target, "codex", with_upstream=True)
             self.assertEqual(len(full["blockers"]), 23)
-            self.assertEqual(full["checked"]["codex"]["skills"], 44)
+            self.assertEqual(full["checked"]["codex"]["skills"], 46)
 
     def test_integrity_refuses_links_and_oversized_files(self):
         from agentbase.integrity import verify

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentBase skill atlası: bu skill işimi nasıl değiştirir?</title>
+<style>
+:root{--bg:#0f1115;--pn:#171a21;--ln:#2a2f3a;--tx:#e8eaf0;--mu:#9aa3b2;--ac:#7cc4ff;--ok:#6fd49a;--wn:#f0b45a;--no:#c98a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+header{max-width:1280px;margin:0 auto;padding:22px 20px 6px}
+h1{margin:0 0 4px;font-size:24px;font-weight:600}
+header p{margin:0;color:var(--mu);max-width:78ch;font-size:14px}
+.app{max-width:1280px;margin:0 auto;padding:12px 20px 50px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.app{grid-template-columns:1fr}#side{max-height:260px}}
+#side{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px}
+@media(max-width:860px){#side{position:static}}
+#q{width:100%;background:var(--bg);border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:8px 10px;font:inherit;margin-bottom:8px}
+.vf{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.vf button{background:var(--bg);border:1px solid var(--ln);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--mu);cursor:pointer}
+.vf button[aria-pressed=true]{color:var(--tx);border-color:var(--ac)}
+.gh{font-size:12px;color:var(--mu);margin:12px 4px 4px;text-transform:none;letter-spacing:.02em}
+.it{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;cursor:pointer;font-size:13px}
+.it:hover{background:#1d222c}
+.it[aria-current=true]{background:#1d2733;border-color:var(--ac)}
+.it span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px}
+.d-installed{background:var(--ok)}.d-used{background:var(--ac)}.d-waiting{background:var(--wn)}.d-rejected{background:var(--no)}
+.sum{max-width:1280px;margin:0 auto;padding:8px 20px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:860px){.sum{grid-template-columns:1fr}}
+.sum section{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px 16px}
+.sum h2{margin:0 0 6px;font-size:14px;font-weight:600}
+.sum ul{margin:0;padding-left:18px;font-size:13px;color:var(--mu)}.sum li{margin-bottom:4px}
+.state{border:1px solid var(--ln);border-radius:12px;padding:12px 16px;margin:0 0 14px;background:var(--pn)}
+.state b{display:block;margin-bottom:2px}.state small{display:block;margin-top:6px;color:var(--mu)}
+#main{min-width:0}
+.top h2{margin:0;font-size:22px;word-break:break-word}
+.top h2 a{color:var(--tx);text-decoration:none;border-bottom:1px dotted var(--mu)}
+.bg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.b{font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--ln);color:var(--mu)}
+.b.v1{color:var(--ok);border-color:#2e5e45}.b.v2{color:var(--ac);border-color:#2f5575}.b.v3{color:var(--wn);border-color:#6b5223}
+.what{color:var(--mu);margin:4px 0 14px}
+.say{background:var(--pn);border:1px solid var(--ln);border-radius:14px 14px 14px 4px;padding:12px 16px;margin:0 0 6px;max-width:640px}
+.say small{display:block;color:var(--mu);font-size:12px;margin-bottom:2px}
+.tmp{font-size:12px;color:var(--mu);margin:0 0 12px}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.lanes{grid-template-columns:1fr}}
+.lane{border:1px solid var(--ln);border-radius:12px;padding:14px;background:var(--pn)}
+.lane h3{margin:0 0 10px;font-size:14px;font-weight:600}
+.lane.no{border-color:#4a3a3a}.lane.no h3{color:var(--no)}
+.lane.yes{border-color:#2e5e45}.lane.yes h3{color:var(--ok)}
+.st{display:flex;gap:10px;align-items:flex-start;position:relative;padding-bottom:12px}
+.st:last-child{padding-bottom:0}
+.st:not(:last-child):before{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--ln)}
+.n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1px solid var(--ln);background:var(--bg)}
+.no .n{color:var(--no);border-color:#5a4444}.yes .n{color:var(--ok);border-color:#2e5e45}
+.st p{margin:1px 0 0;font-size:14px}
+.res{margin-top:12px;padding-top:10px;border-top:1px dashed var(--ln);font-size:13px}
+.no .res{color:var(--no)}.yes .res{color:var(--ok)}
+.chg{margin:14px 0;border:1px solid var(--ac);background:#141d28;border-radius:12px;padding:12px 16px}
+.chg b{display:block;color:var(--ac);font-size:12px;font-weight:600;margin-bottom:2px}
+.vis{margin:14px 0}
+.vis h4{margin:0 0 8px;font-size:13px;color:var(--mu);font-weight:500}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.cap{font-size:12px;color:var(--mu);margin-bottom:4px}
+.mock{border:1px solid var(--ln);border-radius:10px;padding:14px;min-height:150px;overflow:hidden}
+.mock.bad{background:linear-gradient(135deg,#5b4bd6,#2e9bd6);text-align:center;color:#fff}
+.mock.bad .bx{background:#ffffff26;border-radius:14px;padding:14px;margin:6px 8px}
+.mock.bad i{display:inline-block;height:9px;width:70%;background:#ffffff80;border-radius:5px;margin:4px 0}
+.mock.good{background:#f6efe4;color:#2b2118}
+.mock.good .hl{font:600 20px/1.15 Georgia,serif;margin:0 0 6px}
+.mock.good .sb{font-size:12px;color:#6b5a48;margin:0 0 10px}
+.mock.good .bt{display:inline-block;background:#2b2118;color:#f6efe4;border-radius:4px;padding:5px 12px;font-size:12px}
+.bub{border-radius:12px;padding:10px 14px;font-size:14px;white-space:pre-line}
+.bub.bad{background:#2a2020;border:1px solid #4a3a3a}
+.bub.good{background:#1a2a22;border:1px solid #2e5e45}
+.files{font:12px ui-monospace,Menlo,monospace;color:var(--mu);line-height:1.8;border:1px solid var(--ln);border-radius:10px;padding:10px;min-height:150px}
+.bar{height:22px;border-radius:6px;background:#232834;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%}
+.gl{list-style:none;margin:0;padding:0;font-size:13px}
+.gl li{padding:6px 10px;border:1px solid var(--ln);border-radius:8px;margin-bottom:6px}
+.gl .ok{color:var(--ok)}.gl .ng{color:var(--no)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.fc{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}
+.fc small{display:block;color:var(--mu);font-size:12px}
+.fc strong{font-size:16px;font-weight:600;word-break:break-word}
+.mt{height:6px;border-radius:3px;background:#232834;margin-top:6px;overflow:hidden}.mt i{display:block;height:100%;background:var(--ac)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:760px){.cmp{grid-template-columns:1fr}}
+.cmp div{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:14px;background:var(--pn)}
+.cmp b{display:block;font-size:12px;color:var(--mu);font-weight:500;margin-bottom:2px}
+.warn{margin-top:12px;border-left:3px solid var(--wn);padding:8px 12px;background:#241f14;font-size:14px;border-radius:0 8px 8px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>Bu skill çalışmamı nasıl değiştirir?</h1>
+<p>Soldan bir skill ya da depo seç. Sağda aynı isteğin "skill yokken" ve "skill varken" nasıl ilerlediğini yan yana görürsün. Senaryolar temsilidir: gerçek çıktı değil, ne tür fark yaratacağını gösterir. Yıldız, lisans ve tarih GitHub'dan alındı; Claude/Codex uyumu README'den doğrulanmalı. Veri tarihi: __CHECKED__.</p>
+</header>
+<div class="sum">
+<section><h2>Yapıldı</h2><ul>
+<li>AgentBase bu Mac'e global kuruldu: Claude ve Codex için 46 skill, 19 ajan, ortak talimat dosyası.</li>
+<li>Yeni eklenen: ui-ux-pro-max, agentbase-skill-scout (eksik yeteneği önerir), agentbase-search-visibility (SEO, AEO, GEO).</li>
+<li>Proje içindeki ikinci kurulumlar kaldırıldı; hafıza ve görev kayıtları korundu.</li>
+<li>Canlı ofis: kaybolup gelme, bitmeyen alt ajan ve arka plan işinde boş masa düzeltildi.</li>
+<li>Kurulan 46 skill tarandı, işaretlenenler elle incelendi.</li>
+</ul></section>
+<section><h2>Eklenmedi, neden</h2><ul>
+<li>using-superpowers: her cevapta zorunlu ritüel.</li>
+<li>Impeccable: incelenemeyen programı sormadan indirip çalıştırıyor.</li>
+<li>Kataloğun geri kalanı: toplu kurulum bağlamı şişirir; lisans, ücret, ayrı uygulama ve risk farkları var. Her birinin nedeni aşağıda.</li>
+</ul></section>
+<section><h2>Kaldı</h2><ul>
+<li>Dış skill'ler elle çağrılıyor; otomatik seçim istenirse <code>agentbase library --automatic</code>.</li>
+<li>Windows'ta ve canlı bir Codex oturumunda deneme.</li>
+<li>Katalogdan bir şey kurulacaksa o skill'in ayrıca okunması.</li>
+<li>Durum süzgecinde "Bekliyor" olanlar: ihtiyaç çıkınca.</li>
+</ul></section>
+</div>
+<div class="app">
+<nav id="side" aria-label="Skill listesi"><input id="q" type="search" placeholder="Ara" aria-label="Ara"><div class="vf" id="vf"></div><div id="list"></div></nav>
+<main id="main"></main>
+</div>
+<script>
+const DATA=__DATA__;
+const SL={installed:'Kuruldu',used:'Kullanıldı',waiting:'Bekliyor',rejected:'Alınmadı'};
+const VL={1:'Çekirdek: ajan önce bunu önerir',2:'Öner: uygun işte ajan önersin',3:'Bekle: istersen göster'};
+const CL={both:'Claude + Codex',claude:'Claude ağırlıklı',codex:'Codex ağırlıklı',tool:'Bağımsız araç'};
+const st={v:0,q:'',sel:DATA.find(d=>d.repo==='obra/superpowers')||DATA[0]};
+const MX=Math.max(...DATA.map(d=>d.stars));
+const fmt=n=>n>=1000?(n/1000).toFixed(n>=100000?0:1).replace('.',',')+' bin':String(n);
+function h(t,c,x,k){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;(k||[]).forEach(a=>e.appendChild(a));return e}
+function vf(){const f=document.getElementById('vf');f.innerHTML='';[[0,'Hepsi'],['installed',SL.installed],['used',SL.used],['waiting',SL.waiting],['rejected',SL.rejected]].forEach(([v,l])=>{const b=h('button','',l);b.setAttribute('aria-pressed',String(st.v===v));b.onclick=()=>{st.v=v;list();vf()};f.appendChild(b)})}
+function list(){const L=document.getElementById('list');L.innerHTML='';const cats=[...new Set(DATA.map(d=>d.cat))];
+cats.forEach(c=>{const it=DATA.filter(d=>d.cat===c&&(!st.v||d.state===st.v)&&(!st.q||(d.repo+d.what+d.prompt).toLowerCase().includes(st.q))).sort((a,b)=>b.stars-a.stars);if(!it.length)return;
+L.appendChild(h('div','gh',c));it.forEach(d=>{const b=h('button','it','',[h('span','',d.repo),h('span','dot d-'+d.state)]);b.title=d.repo+' · '+SL[d.state];b.setAttribute('aria-current',String(st.sel===d));b.onclick=()=>{st.sel=d;list();show();window.scrollTo({top:0})};L.appendChild(b)})})}
+function lane(cls,title,steps,res){const l=h('div','lane '+cls,'',[h('h3','',title)]);steps.forEach((s,i)=>l.appendChild(h('div','st','',[h('span','n',String(i+1)),h('p','',s)])));l.appendChild(h('div','res',res));return l}
+function uiVis(){return h('div','vis','',[h('h4','','Temsili görünüm farkı'),h('div','two','',[
+h('div','','',[h('div','cap','Skill yok: jenerik şablon'),h('div','mock bad','',[h('div','bx','',[h('div','','Hoş geldiniz!'),h('i'),h('br'),h('i')])])]),
+h('div','','',[h('div','cap','Skill var: sektöre ve ürüne özel'),h('div','mock good','',[h('p','hl','Sabah kahven, elle demlenmiş.'),h('p','sb','Küçük parti çekirdek, her gün taze kavrulur.'),h('span','bt','Menüyü gör')])])])])}
+function textVis(x){return h('div','vis','',[h('h4','','Aynı cevap, iki biçim'),h('div','two','',[h('div','','',[h('div','cap','Skill yok'),h('div','bub bad',x.b)]),h('div','','',[h('div','cap','Skill var'),h('div','bub good',x.a)])])])}
+function graphVis(){const f=['src/a.py','src/b.py','utils/x.py','db/q.sql','docs/n.md','api/h.py','cfg/s.yml','lib/z.py','tests/t.py','README.md'];
+const ns='http://www.w3.org/2000/svg';const s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 300 160');s.setAttribute('width','100%');s.setAttribute('role','img');s.setAttribute('aria-label','Düğümler ve bağlantılar');
+const P=[[150,30],[70,70],[230,70],[40,120],[110,125],[190,125],[260,120]];[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[4,5]].forEach(([a,b])=>{const l=document.createElementNS(ns,'line');l.setAttribute('x1',P[a][0]);l.setAttribute('y1',P[a][1]);l.setAttribute('x2',P[b][0]);l.setAttribute('y2',P[b][1]);l.setAttribute('stroke','#4a5568');s.appendChild(l)});
+P.forEach((p,i)=>{const c=document.createElementNS(ns,'circle');c.setAttribute('cx',p[0]);c.setAttribute('cy',p[1]);c.setAttribute('r',i?9:13);c.setAttribute('fill',i?'#7cc4ff':'#6fd49a');s.appendChild(c)});
+return h('div','vis','',[h('h4','','Temsili görünüm farkı'),h('div','two','',[h('div','','',[h('div','cap','Skill yok: dosya yığını'),h('div','files','',[h('div','',f.join('  ')+'  … yüzlerce dosya')])]),h('div','','',[h('div','cap','Skill var: bağlantılı harita'),s])])])}
+function barsVis(x){const r=(l,w,c)=>h('div','','',[h('div','cap',l),h('div','bar','',[(()=>{const i=h('i');i.style.width=w+'%';i.style.background=c;return i})()])]);
+return h('div','vis','',[h('h4','','Bağlamın dolması (temsili, ölçüm değil)'),h('div','two','',[r('Skill yok',x.b,'#c98a8a'),r('Skill var',x.a,'#6fd49a')])])}
+function gateVis(){const li=(c,t)=>h('li',c,t);return h('div','vis','',[h('h4','','Temsili kapı'),h('div','two','',[h('div','','',[h('div','cap','Kurmadan önce'),h('ul','gl','',[li('ok','SKILL.md okunur'),li('ok','referans dosyalar temiz'),li('ng','betik "curl ... | sh" çalıştırıyor: durdur')])]),h('div','','',[h('div','cap','Sonuç'),h('ul','gl','',[li('ng','Kurulum bekler'),li('ok','Sen riski görüp karar verirsin')])])])])}
+function show(){const d=st.sel,M=document.getElementById('main');M.innerHTML='';
+const t=h('div','top');const a=h('a','',d.repo);a.href='https://github.com/'+d.repo;a.target='_blank';a.rel='noopener';t.appendChild(h('h2','','',[a]));
+const bg=h('div','bg','',[h('span','b v'+d.verdict,VL[d.verdict]),h('span','b',CL[d.compat]),h('span','b',d.cat)]);if(d.arch)bg.appendChild(h('span','b v3','Arşivlenmiş'));t.appendChild(bg);t.appendChild(h('p','what',d.what));M.appendChild(t);
+M.appendChild(h('div','state','',[h('b','',SL[d.state]),h('span','',d.why),h('small','',d.scan)]));
+const say=h('div','say','',[h('small','','Sen şunu yazarsın'),h('div','','"'+d.prompt+'"')]);M.appendChild(say);M.appendChild(h('p','tmp','Temsili senaryo.'));
+if(d.kind!=='text'){const L=h('div','lanes');L.appendChild(lane('no','Skill yok',d.before,'Sonuç: sen düzeltir, tamamlar, kontrol edersin.'));L.appendChild(lane('yes','Skill var',d.after,'Sonuç: iş daha kontrollü ve kanıtlı ilerler.'));M.appendChild(L)}
+if(d.kind==='ui')M.appendChild(uiVis());if(d.kind==='text')M.appendChild(textVis(d.x));if(d.kind==='graph')M.appendChild(graphVis());if(d.kind==='bars')M.appendChild(barsVis(d.x));if(d.kind==='gate')M.appendChild(gateVis());
+M.appendChild(h('div','chg','',[h('b','','Projende ne değişir'),h('span','',d.change)]));
+const mt=h('div','mt');const i=h('i');i.style.width=Math.max(2,Math.log10(d.stars+1)/Math.log10(MX+1)*100)+'%';mt.appendChild(i);
+const fc=(k,v,x)=>h('div','fc','',[h('small','',k),h('strong','',v)].concat(x?[x]:[]));
+M.appendChild(h('div','facts','',[fc('Yıldız',fmt(d.stars),mt),fc('Lisans',d.lic==='yok'?'Tanınmıyor, dosyayı oku':d.lic),fc('Ücret',d.cost),fc('Son güncelleme',d.pushed)]));
+
+M.appendChild(h('div','warn','Dikkat: '+d.note))}
+document.getElementById('q').oninput=e=>{st.q=e.target.value.trim().toLowerCase();list()};
+vf();list();show();
+</script>
+</body>
+</html>
