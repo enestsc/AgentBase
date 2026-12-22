@@ -41,6 +41,23 @@ class SkillCatalogTests(unittest.TestCase):
         self.assertEqual(self.ask("zzz")["external"], [])
         self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_everyday_requests_reach_the_catalog(self):
+        for goal in ("blog için içerik üreteceğiz", "content calendar for social media", "yatırımcı sunumu lazım",
+                     "sitenin SEO çalışması", "tanıtım videosunu hazırla", "kütüphanenin güncel dokümanına bak"):
+            self.assertTrue(self.ask(goal)["external"], goal)
+
+    def test_installed_pack_skills_are_reported_ready(self):
+        skill = self.root / ".claude/skills/hallmark/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("x", encoding="utf-8")
+        rows = {row["repo"]: row["ready"] for row in self.ask("arayüz tasarımı")["external"]}
+        self.assertEqual(rows["Nutlope/hallmark"], ["hallmark"])
+
+    def test_every_live_entry_is_reachable(self):
+        unrouted = [item["repo"] for item in external()["items"]
+                    if not item["routes"] and item["verdict"] != "hold" and not item["archived"]]
+        self.assertEqual(unrouted, [])
+
     def test_provider_and_delegation_limits_filter_entries(self):
         self.assertIn("wshobson/agents", json.dumps(self.ask("parallel")))
         self.assertNotIn("wshobson/agents", json.dumps(self.ask("parallel", "codex")))

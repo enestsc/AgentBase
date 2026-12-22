@@ -13,6 +13,7 @@
 - Codex masaüstünde ana ve alt ajanların başarılı beceri dosyası okumaları artık oturum ve tur kimliğiyle otomatik eşleşiyor.
 
 ### Added
+- Global talimat artık içerik, SEO, tasarım, video, sunum gibi işlerin başında "şunlar var, kullanalım mı?" diye sormayı ister; kurulu olanlar `ready` olarak bildirilir. Türkçe ekli ve günlük ifadeler de eşleşir.
 - İsteğe bağlı pakete UI UX Pro Max eklendi; `using-superpowers` çıkarıldı. Tarama ve inceleme sonuçları `docs/skill-review.md` içinde.
 - Üçüncü taraf skill ve araç kataloğu (60 kayıt: sabit commit, lisans, ücret, risk notu). `recommend` yanıtında `external` önerileri ve `library --catalog` listesi. Hiçbir şey otomatik kurulmaz.
 - `agentbase-skill-scout` ve `agentbase-search-visibility` (SEO, AEO, GEO) becerileri.
